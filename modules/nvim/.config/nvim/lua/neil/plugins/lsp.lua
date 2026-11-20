@@ -8,6 +8,21 @@ return {
 	},
 	event = { "BufReadPre", "BufNewFile" },
 	config = function()
+		-- 在 PATH 中找執行檔,但略過 mason/bin(用系統 / rustup 提供的版本)
+		local function find_system_exe(name)
+			for dir in vim.gsplit(vim.env.PATH or "", ":", { plain = true }) do
+				if dir ~= "" and not dir:find("/mason/bin", 1, true) then
+					local path = dir .. "/" .. name
+					if vim.fn.executable(path) == 1 then
+						return path
+					end
+				end
+			end
+			return name
+		end
+
+		local system_rust_analyzer = find_system_exe("rust-analyzer")
+
 		local mason = require("mason")
 		mason.setup()
 
@@ -52,6 +67,15 @@ return {
 			"tinymist",
 		}
 
+		-- 由系統提供、不透過 Mason 安裝的 servers
+		local system_servers = {
+			rust_analyzer = true, -- rustup component add rust-analyzer
+		}
+
+		local mason_servers = vim.tbl_filter(function(server)
+			return not system_servers[server]
+		end, servers)
+
 		-- Formatters & Linters
 		local formatters_and_linters = {
 			"stylua",
@@ -83,7 +107,7 @@ return {
 		end
 
 		local skip_servers = {
-			-- "rust_analyzer",
+			"rust_analyzer",
 			"emmet_language_server",
 			"tailwindcss",
 			"vue_ls",
@@ -162,7 +186,10 @@ return {
 			filetypes = { "javascript", "javascriptreact", "typescript", "typescriptreact", "vue" },
 		})
 
-		-- Rust Analyzer
+		-- Rust Analyzer(使用 rustup 的版本,而非 Mason)
+		apply_lsp_config("rust_analyzer", {
+			cmd = { system_rust_analyzer },
+		})
 		-- apply_lsp_config("rust_analyzer", {
 		-- 	capabilities = capabilities,
 		-- 	on_attach = on_attach,
@@ -216,7 +243,7 @@ return {
 
 		-- Mason
 		mason_lspconfig.setup({
-			ensure_installed = servers,
+			ensure_installed = mason_servers,
 			automatic_installation = true,
 		})
 
