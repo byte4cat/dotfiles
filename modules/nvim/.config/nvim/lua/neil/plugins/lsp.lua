@@ -22,6 +22,8 @@ return {
 		end
 
 		local system_rust_analyzer = find_system_exe("rust-analyzer")
+		local system_clangd = find_system_exe("clangd") -- pacman: clang
+		local system_qmlls = find_system_exe("qmlls6") -- pacman: qt6-declarative
 
 		local mason = require("mason")
 		mason.setup()
@@ -70,6 +72,8 @@ return {
 		-- 由系統提供、不透過 Mason 安裝的 servers
 		local system_servers = {
 			rust_analyzer = true, -- rustup component add rust-analyzer
+			clangd = true, -- 與系統 clang 版本一致
+			qmlls = true, -- 與系統 Qt 版本一致
 		}
 
 		local mason_servers = vim.tbl_filter(function(server)
@@ -108,6 +112,7 @@ return {
 
 		local skip_servers = {
 			"rust_analyzer",
+			"qmlls",
 			"emmet_language_server",
 			"tailwindcss",
 			"vue_ls",
@@ -233,6 +238,12 @@ return {
 		apply_lsp_config("clangd", {
 			capabilities = capabilities,
 			on_attach = on_attach,
+			cmd = { system_clangd },
+		})
+
+		-- QML(使用系統 Qt 的 qmlls,而非 Mason)
+		apply_lsp_config("qmlls", {
+			cmd = { system_qmlls },
 		})
 
 		-- Typos
