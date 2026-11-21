@@ -102,6 +102,7 @@ iwd
 kcpuid
 kitty
 kubectl
+kwalletmanager
 lazygit
 less
 lib32-gamemode

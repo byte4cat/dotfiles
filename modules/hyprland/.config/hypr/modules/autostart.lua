@@ -21,7 +21,7 @@ hl.on("hyprland.start", function()
 	exec("sleep 1 && hypridle")
 	exec("awww-daemon")
 	exec("/usr/lib/polkit-kde-authentication-agent-1")
-	exec("gnome-keyring-daemon --start --components=secrets,pkcs11,ssh")
+	exec("kwalletd6")
 	exec("tomat daemon start")
 
 	-- UI 相關應用
