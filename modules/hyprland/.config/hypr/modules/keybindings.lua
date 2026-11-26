@@ -108,7 +108,7 @@ hl.bind(mainMod .. " + SHIFT + GRAVE", function()
 	hl.dispatch(hl.dsp.group.prev())
 end)
 hl.bind(mainMod .. " + SHIFT + G", function()
-	hl.dispatch(hl.dsp.group.move_out())
+	hl.dispatch(hl.dsp.window.move({ out_of_group = true }))
 end)
 
 -- ====================
