@@ -14,8 +14,12 @@ source "$VENV_DIR/bin/activate"
 echo "[INFO] Upgrade pip ..."
 pip install --upgrade pip
 
-echo "[INFO] Upgrade pgAdmin4 ..."
-pip install --upgrade pgadmin4
+# 排除壞掉的版本：PyPI 的 9.19 wheel 漏了 pgadmin/static/js/generated/ (前端資源全部 404，介面打不開)
+# 有修正版 (9.19.1、9.20 ...) 時仍會自動升上去。新發現壞版本就加進來，例如 'pgadmin4!=9.19,!=9.21'
+PGADMIN_SPEC='pgadmin4!=9.19'
+
+echo "[INFO] Upgrade pgAdmin4 ($PGADMIN_SPEC) ..."
+pip install --upgrade "$PGADMIN_SPEC"
 
 echo "[INFO] Upgraded pgAdmin4 version:"
 pip show pgadmin4 | grep Version
