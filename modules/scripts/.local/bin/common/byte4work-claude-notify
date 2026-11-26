@@ -38,11 +38,14 @@ Stop)
 	[ -n "$MESSAGE" ] || MESSAGE="Task Complete!"
 	SOUND="$SOUND_DIR/complete.oga"
 	URGENCY="normal"
+	TIMEOUT_MS=6000
 	;;
 *)
 	[ -n "$MESSAGE" ] || MESSAGE="Waiting for your input!"
 	SOUND="$SOUND_DIR/bell.oga"
-	URGENCY="critical"
+	# 不用 critical:swaync 的 timeout-critical=0 會讓通知卡著要手動點掉
+	URGENCY="normal"
+	TIMEOUT_MS=10000
 	;;
 esac
 
@@ -58,6 +61,7 @@ notify-send \
 	-a "Claude Code" \
 	-i "$ICON" \
 	-u "$URGENCY" \
+	-t "$TIMEOUT_MS" \
 	-h "string:x-canonical-private-synchronous:claude-$NAME" \
 	"Claude Code ($NAME)" "$MESSAGE"
 
