@@ -14,10 +14,10 @@
     pushall = "!f(){ rc=0; for r in $(git remote); do git push \"$r\" \"$@\" || rc=1; done; return $rc; }; f"
 
     # 查看紀錄
-    l = log --graph --date=human --pretty=brief
+    l = log --graph --date=format-local:'%Y-%m-%d %H:%M' --pretty=brief
     la = l --exclude=refs/stash --all
     lu = l @{upstream}..HEAD
-    ll = log --stat --date=human --pretty=brief
+    ll = log --stat --date=format-local:'%Y-%m-%d %H:%M' --pretty=brief
     lgpg = l --show-signature
 
     # 查詢
@@ -31,7 +31,7 @@
     resign = rebase --keep-base --force-rebase --rebase-merges --gpg-sign @{upstream}
 
 [pretty]
-    brief = "format:%C(yellow)%h %C(green)[%G?]%C(auto)%d %C(reset)%s %C(dim)- %an, %ad%C(reset)"
+    brief = "format:%C(cyan)%ad %C(yellow)%h %C(green)[%G?]%C(auto)%d %C(reset)%s %C(dim)- %an%C(reset)"
 
 [core]
     editor = vim
