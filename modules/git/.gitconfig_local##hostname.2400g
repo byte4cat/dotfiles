@@ -1,0 +1,12 @@
+[user]
+    signingkey = CF67B02CF7E0FE76
+
+[core]
+    editor = nvim
+    pager = delta
+
+[interactive]
+    diffFilter = delta --color-only
+
+[credential]
+    helper = /usr/lib/git-core/git-credential-libsecret

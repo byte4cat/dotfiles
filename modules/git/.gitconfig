@@ -1,0 +1,78 @@
+[user]
+	name = yimintsai
+    email = byte4cat@gmail.com
+
+[alias]
+    # 日常操作
+    co = checkout
+    br = branch
+    st = status
+    aa = add --all
+    cm = commit -m
+    acm = !git add --all && git commit -m
+    undo = reset --soft HEAD~1
+    pushall = "!f(){ rc=0; for r in $(git remote); do git push \"$r\" \"$@\" || rc=1; done; return $rc; }; f"
+
+    # 查看紀錄
+    l = log --graph --date=human --pretty=brief
+    la = l --exclude=refs/stash --all
+    lu = l @{upstream}..HEAD
+    ll = log --stat --date=human --pretty=brief
+    lgpg = l --show-signature
+
+    # 查詢
+    authors = shortlog -sn --all
+    br-local = !git branch -vv | cut -c 3- | awk '$3 !~/\\[/ { print $1 }'
+    br-recent = !git branch --sort=-committerdate | head
+    conflicts = diff --name-only --diff-filter=U
+
+    # 簽章
+    sign = commit --amend --only --no-edit -S
+    resign = rebase --keep-base --force-rebase --rebase-merges --gpg-sign @{upstream}
+
+[pretty]
+    brief = "format:%C(yellow)%h %C(green)[%G?]%C(auto)%d %C(reset)%s %C(dim)- %an, %ad%C(reset)"
+
+[core]
+    editor = vim
+    autocrlf = input
+	excludesfile = ~/.gitignore_global
+	pager = less
+
+[init]
+	defaultBranch = main
+
+[pull]
+    rebase = true
+
+[filter "lfs"]
+	clean = git-lfs clean -- %f
+	smudge = git-lfs smudge -- %f
+	process = git-lfs filter-process
+	required = true
+
+[commit]
+	gpgsign = true
+
+[tag]
+    gpgSign = true
+
+[delta]
+	navigate = true
+	side-by-side = true
+
+[merge]
+	conflictstyle = diff3
+
+[push]
+	autoSetupRemote = true
+
+[fetch]
+    prune = true
+
+[diff]
+    algorithm = histogram
+
+# 各台電腦不同的設定;放在最後,才能覆蓋上面的值
+[include]
+    path = ~/.gitconfig_local
