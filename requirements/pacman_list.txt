@@ -231,6 +231,7 @@ ttf-roboto-mono
 ttyd
 tumbler
 turbostat
+typescript-language-server
 ueberzugpp
 ufw
 unixodbc
