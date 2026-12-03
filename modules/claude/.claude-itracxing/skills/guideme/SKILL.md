@@ -1,1 +1,0 @@
-../../../.claude/skills/guideme/SKILL.md

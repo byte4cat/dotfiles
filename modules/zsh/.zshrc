@@ -119,7 +119,8 @@ alias zz='yazi'
 alias tcs='byte4work-tmux-choose-session'
 alias tss='byte4work-tmux-sessionizer'
 
-alias claude-itracxing='CLAUDE_CONFIG_DIR=$HOME/.claude-itracxing claude'
+# 帳號已合併到 ~/.claude;保留舊指令名稱
+alias claude-itracxing='claude'
 
 # bun completions
 [ -s "/home/neil/.bun/_bun" ] && source "/home/neil/.bun/_bun"
