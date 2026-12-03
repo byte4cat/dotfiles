@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# 確保 Herdr 有某個專案的 workspace(以 label 比對),沒有就建立,並可在裡面執行指令。
+# Herdr server 沒在跑時什麼都不做(不會自動啟動 Herdr)。
+#
+# 用法:byte4work-herdr-workspace <name> <dir> [command...]
+#   例:byte4work-herdr-workspace iotracx-backend ~/Development/working/backend/iotracx-backend claude
+
+set -u
+
+NAME="${1:?usage: byte4work-herdr-workspace <name> <dir> [command...]}"
+DIR="${2:?usage: byte4work-herdr-workspace <name> <dir> [command...]}"
+shift 2
+
+command -v herdr >/dev/null 2>&1 || exit 0
+LIST=$(herdr workspace list 2>/dev/null) || exit 0
+
+EXISTING=$(jq -r --arg n "$NAME" '[.result.workspaces[] | select(.label == $n)][0].workspace_id // empty' <<<"$LIST")
+if [[ -n "$EXISTING" ]]; then
+	echo "$EXISTING"
+	exit 0
+fi
+
+RESULT=$(herdr workspace create --cwd "$DIR" --label "$NAME" --no-focus) || exit 1
+PANE=$(jq -r '.result.root_pane.pane_id' <<<"$RESULT")
+
+# 指令打進互動 shell 執行,所以 zsh 的 alias(例如 claude-itracxing)也能用
+if [[ $# -gt 0 ]]; then
+	herdr pane run "$PANE" "$*" >/dev/null
+fi
+
+jq -r '.result.workspace.workspace_id' <<<"$RESULT"

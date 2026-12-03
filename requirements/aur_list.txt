@@ -21,6 +21,7 @@ freelens-bin
 fzf-tab
 google-chrome
 gxml
+herdr-bin
 localsend-bin
 mongodb-compass-bin
 networkmanager-fortisslvpn

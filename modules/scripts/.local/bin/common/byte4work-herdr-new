@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# 在 Herdr 開一個專案的 agent workspace(Herdr 的 prefix+f popup)。
+# 專案清單沿用 tmux sessionizer;已有該專案的 workspace 就直接切過去。
+# 右螢幕的 tmux session 不在這裡建:切過去時由 byte4work-herdr-tmux-sync 自動建立,
+# 所以 agent 決定 tmux session,反過來不會。
+
+set -u
+
+BIN="$HOME/.local/bin/common"
+# 啟動的 agent:打進互動 shell 執行,可用 zsh alias;要換帳號時用環境變數覆寫
+AGENT_CMD="${BYTE4WORK_HERDR_AGENT_CMD:-claude}"
+
+DIR=$("$BIN/byte4work-tmux-sessionizer" --print) || exit 0
+[[ -n "$DIR" ]] || exit 0
+
+WS=$("$BIN/byte4work-herdr-workspace" "$(basename "$DIR")" "$DIR" "$AGENT_CMD") || exit 1
+herdr workspace focus "$WS" >/dev/null

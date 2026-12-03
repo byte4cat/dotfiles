@@ -49,10 +49,12 @@ Stop)
 	;;
 esac
 
-# --- session 名稱:優先 Claude 所在的 tmux pane,否則用 cwd 資料夾名 ---
+# --- session 名稱:優先 Claude 所在的 tmux pane / Herdr workspace,否則用 cwd 資料夾名 ---
 NAME=""
 if [ -n "${TMUX_PANE:-}" ]; then
 	NAME=$(tmux display-message -p -t "$TMUX_PANE" '#S' 2>/dev/null || true)
+elif [ "${HERDR_ENV:-}" = "1" ] && [ -n "${HERDR_WORKSPACE_ID:-}" ]; then
+	NAME=$(herdr workspace get "$HERDR_WORKSPACE_ID" 2>/dev/null | jq -r '.result.workspace.label // empty' 2>/dev/null || true)
 fi
 [ -n "$NAME" ] || NAME=$(basename "${CWD:-$PWD}")
 

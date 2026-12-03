@@ -11,6 +11,7 @@ p.mainMod = "SUPER"
 p.secMod = "ALT" -- Sets "Alt" key as secondary modifier
 
 p.primaryMonitor = "DP-1"
+p.secondaryMonitor = "HDMI-A-1" -- 左側直立螢幕
 p.terminal = "ghostty"
 p.sec_terminal = "alacritty"
 p.browser = "firefox"
@@ -23,6 +24,8 @@ p.terminalFileManager = p.terminal .. " -e yazi ~/Downloads"
 -- p.music = p.terminal .. ' --title="spotify-player" -e spotify_player'
 -- p.music = "spotify"
 p.music = "spotify-launcher"
+-- Agent 總覽(SUPER+O,只在左側直立螢幕)
+p.herdr = p.terminal .. " -e herdr"
 
 local LauncherMenuEntry = {
 	Wofi = "byte4work-wofi-entry",

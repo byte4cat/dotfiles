@@ -1,0 +1,155 @@
+#!/usr/bin/env bash
+# 左螢幕 Herdr ↔ 右螢幕 tmux 的專案同步。
+#
+# 右螢幕只放一個 tmux terminal,切專案用 `tmux switch-client` 換 session,
+# 不開新視窗、不動 Hyprland 焦點,所以自動同步不會閃。
+# 專案對應:cwd → git root 的 basename = tmux session 名(與 sessionizer 相同);
+# session 不存在時(且 cwd 在 git repo 內)建立 detached session。
+#
+# 用法:
+#   byte4work-herdr-tmux-sync                常駐(Hyprland autostart)。Herdr 切換 workspace / tab 時,
+#                                            右螢幕跟著換 session,焦點留在 Herdr。
+#   byte4work-herdr-tmux-sync --jump         一次性(Herdr prefix+Enter):換 session 並把焦點移到右螢幕。
+#   byte4work-herdr-tmux-sync --toggle-auto  開關自動同步(預設開啟)。
+
+set -u
+
+SOCK="${HERDR_SOCKET_PATH:-$HOME/.config/herdr/herdr.sock}"
+AUTO_OFF_FLAG="${XDG_STATE_HOME:-$HOME/.local/state}/byte4work/herdr-auto-sync-off"
+LOCK="${XDG_RUNTIME_DIR:-/tmp}/byte4work-herdr-tmux-sync.lock"
+DEBOUNCE=0.15 # 自動同步:連續切換時,停下來才同步
+SCRATCHPAD_SESSION="scratchpad" # SUPER+A 的 tmux,不屬於右螢幕
+SUBSCRIBE='{"id":"tmux-sync","method":"events.subscribe","params":{"subscriptions":[{"type":"tab.focused"}]}}'
+
+# 子程序一律關掉 fd 9(daemon 的 flock):否則 tmux server / ghostty 會繼承鎖,
+# daemon 結束後鎖還被佔住,下次就啟動不了
+run_tmux() {
+	TMUX= command tmux "$@" 9>&-
+}
+
+# 右螢幕的 tmux client:排除 scratchpad,取最近有操作的
+main_client() {
+	run_tmux list-clients -F '#{client_activity} #{client_tty} #{client_session}' 2>/dev/null |
+		awk -v skip="$SCRATCHPAD_SESSION" '$3 != skip' | sort -nr | awk 'NR == 1 { print $2 }'
+}
+
+# cwd 所屬專案的 tmux session 名稱;不存在就建立(只限 git repo)。找不到對應時不輸出
+ensure_session() {
+	local cwd=$1 root session
+	root=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null) || root=""
+	# 與 sessionizer 相同:資料夾名稱;tmux 會把「.」「:」換成「_」
+	session=$(basename "${root:-$cwd}" | tr '.:' '__')
+
+	if ! run_tmux has-session -t="$session" 2>/dev/null; then
+		# 只替 git repo 建 session,免得切到 ~ 之類的資料夾也冒出新 session
+		[[ -n "$root" ]] || return
+		run_tmux new-session -d -s "$session" -c "$root"
+	fi
+	echo "$session"
+}
+
+# 右螢幕換到 cwd 所屬專案;成功時輸出 client tty
+switch_to() {
+	local session client
+	session=$(ensure_session "$1")
+	[[ -n "$session" ]] || return 1
+	client=$(main_client)
+	[[ -n "$client" ]] || return 1
+	run_tmux switch-client -c "$client" -t "$session" && echo "$session"
+}
+
+# tab 裡焦點 pane 的 cwd(沒有焦點 pane 就取第一個)
+tab_cwd() {
+	herdr pane list --workspace "${1%%:*}" 2>/dev/null |
+		jq -r --arg tab "$1" '
+			[.result.panes[] | select(.tab_id == $tab)]
+			| (map(select(.focused)) + .)[0]
+			| (.foreground_cwd // .cwd) // empty'
+}
+
+# 右螢幕顯示該 session 的 terminal 視窗(標題開頭是 tmux 的「session:window:」)
+find_tmux_window() {
+	hyprctl clients -j | jq -r --arg session "$1" '
+		[.[] | select(
+			(.title | startswith($session + ":"))
+			and (.workspace.name | startswith("special:") | not)
+		)]
+		| sort_by(.focusHistoryID)[0].address // empty'
+}
+
+jump() {
+	# Herdr 執行快捷鍵指令時會帶 HERDR_ACTIVE_PANE_CWD;手動執行時改問 Herdr 目前焦點
+	local cwd="${HERDR_ACTIVE_PANE_CWD:-}" session addr i
+	[[ -n "$cwd" ]] || cwd=$(herdr pane current 2>/dev/null | jq -r '.result.pane | (.foreground_cwd // .cwd) // empty')
+	[[ -n "$cwd" ]] || return
+
+	if ! session=$(switch_to "$cwd"); then
+		# 右螢幕還沒有 tmux terminal:在主螢幕開一個
+		session=$(ensure_session "$cwd")
+		[[ -n "$session" ]] || return
+		hyprctl dispatch "hl.dsp.focus({ monitor = \"${PRIMARY_MONITOR:-DP-1}\" })" >/dev/null
+		setsid -f ghostty -e tmux attach-session -t "$session" >/dev/null 2>&1 9>&-
+		return
+	fi
+
+	# 換 session 後 terminal 標題會跟著變,等它更新再聚焦
+	for i in $(seq 20); do
+		addr=$(find_tmux_window "$session")
+		[[ -n "$addr" ]] && break
+		sleep 0.05
+	done
+	[[ -n "$addr" ]] && hyprctl dispatch "hl.dsp.focus({ window = \"address:$addr\" })" >/dev/null
+}
+
+toggle_auto() {
+	mkdir -p "$(dirname "$AUTO_OFF_FLAG")"
+	if [[ -e "$AUTO_OFF_FLAG" ]]; then
+		rm -f "$AUTO_OFF_FLAG"
+		notify-send -a Herdr -t 3000 "Herdr 自動同步:開啟" "切換 workspace / tab 時右螢幕跟著換 session"
+	else
+		touch "$AUTO_OFF_FLAG"
+		notify-send -a Herdr -t 3000 "Herdr 自動同步:關閉" "按 prefix+Enter 才同步右螢幕"
+	fi
+}
+
+listen() {
+	# ignoreeof:送出訂閱後保持連線;server 關閉時 socat 結束
+	printf '%s\n' "$SUBSCRIBE" | socat -,ignoreeof "UNIX-CONNECT:$SOCK" 2>/dev/null
+}
+
+daemon() {
+	exec 9>"$LOCK"
+	flock -n 9 || exit 0
+
+	local line tab pending cwd
+	while true; do
+		if [[ -S "$SOCK" ]]; then
+			pending=""
+			while true; do
+				if IFS= read -r -t "$DEBOUNCE" line; then
+					tab=$(jq -r 'select(.event == "tab_focused") | .data.tab_id' <<<"$line" 2>/dev/null)
+					[[ -n "$tab" ]] && pending="$tab"
+				elif (($? > 128)); then # 逾時:一段時間沒有新事件
+					if [[ -n "$pending" && ! -e "$AUTO_OFF_FLAG" ]]; then
+						cwd=$(tab_cwd "$pending")
+						[[ -n "$cwd" ]] && switch_to "$cwd" >/dev/null
+					fi
+					pending=""
+				else # 連線結束
+					break
+				fi
+			done < <(listen)
+		fi
+		sleep 2
+	done
+}
+
+case "${1:-}" in
+--jump) jump ;;
+--toggle-auto) toggle_auto ;;
+"") daemon ;;
+*)
+	echo "usage: byte4work-herdr-tmux-sync [--jump | --toggle-auto]" >&2
+	exit 2
+	;;
+esac

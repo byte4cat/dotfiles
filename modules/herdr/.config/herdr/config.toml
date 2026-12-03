@@ -1,0 +1,88 @@
+# Herdr 設定:左側直立螢幕(SUPER+O)專門看 agent,右側主螢幕仍用 tmux 寫程式。
+# 完整選項:herdr --default-config
+# 切換 workspace/tab 時由 byte4work-herdr-tmux-sync 讓右側 tmux 跟著切到同專案。
+
+onboarding = false
+
+[theme]
+name = "catppuccin" # 與 tmux 的 catppuccin mocha 一致
+
+[update]
+# 由 AUR(herdr-bin)管理版本,不用 herdr 自己的更新檢查
+version_check = false
+# 不從 herdr.dev 自動下載 agent 偵測規則
+manifest_check = false
+
+[keys]
+# 與 tmux 一致
+prefix = "ctrl+s"
+
+# tab 切換:與 tmux 的 window 切換習慣一致(M-H / M-L、M-1..9)
+previous_tab = "alt+shift+h"
+next_tab = "alt+shift+l"
+switch_tab = "alt+1..9"
+
+# workspace(專案)切換:直立螢幕的側邊欄是上下排列,用 j/k
+previous_workspace = "alt+shift+k"
+next_workspace = "alt+shift+j"
+workspace_picker = "prefix+a" # 對應 tmux 的 prefix+a choose-session
+
+# 分割:與 tmux 的 prefix+v / prefix+s 一致
+split_vertical = "prefix+v"
+split_horizontal = "prefix+s"
+settings = "prefix+shift+s" # 原本的 prefix+s 讓給分割
+
+reload_config = "prefix+shift+r" # 對應 tmux 的 prefix+R
+edit_scrollback = "prefix+shift+e" # prefix+e 讓給 yazi popup
+
+# 右螢幕 tmux 換到目前專案的 session 並把焦點移過去(alt+enter 是 Claude Code 的換行,所以用 prefix+enter)
+[[keys.command]]
+key = "prefix+enter"
+type = "shell"
+command = "$HOME/.local/bin/common/byte4work-herdr-tmux-sync --jump"
+
+# 開關「自動同步」(預設開啟):切換 workspace / tab 時右螢幕 tmux 跟著換 session
+[[keys.command]]
+key = "prefix+t"
+type = "shell"
+command = "$HOME/.local/bin/common/byte4work-herdr-tmux-sync --toggle-auto"
+
+# 開新專案的 agent(與 tmux 的 prefix+f sessionizer 同一份專案清單)
+[[keys.command]]
+key = "prefix+f"
+type = "popup"
+command = "byte4work-herdr-new"
+width = "80%"
+height = "60%"
+
+# popup:與 tmux 的 prefix+e 一致
+[[keys.command]]
+key = "prefix+e"
+type = "popup"
+command = "yazi"
+width = "90%"
+height = "90%"
+
+[ui]
+# 直立螢幕較窄:側邊欄預設收成窄狀態列,prefix+b 展開
+sidebar_start_collapsed = true
+sidebar_collapsed_mode = "compact"
+# 需要注意的 agent(blocked)排在最上面
+agent_panel_sort = "priority"
+status_indicators = "symbols"
+tab_bar_position = "top"
+# 標題避開 tmux 的「session:」格式,免得同步腳本找錯視窗
+window_title = "herdr · {workspace}"
+# 焦點回到 Herdr 時不整頁重畫,減少閃爍
+redraw_on_focus_gained = false
+
+[ui.toast]
+# 桌面通知已由 byte4work-claude-notify 負責
+delivery = "off"
+
+[ui.sound]
+# 音效已由 byte4work-claude-notify 負責,避免重複
+enabled = false
+
+[session]
+resume_agents_on_restore = true

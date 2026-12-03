@@ -56,6 +56,12 @@ pick_project() {
 }
 
 # === Main logic ===
+# --print:只挑專案並印出路徑(給 byte4work-herdr-new 用),不建 tmux session
+if [[ "${1:-}" == "--print" ]]; then
+	pick_project
+	exit
+fi
+
 PROJECT_DIR="$1"
 if [[ -z "$PROJECT_DIR" ]]; then
 	# log "Launching fzf to pick a project..."
