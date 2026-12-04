@@ -3,75 +3,61 @@ paths:
   - "**/*.rs"
 ---
 
-# Rust code
+# Rust 程式碼
 
-## Follow the existing pattern
+共用規則(順著既有模式、固定值、時間、註解、測試)在 `coding.md`;這裡只放 Rust 特有、不分專案的。專案專屬的(型別名稱、目錄、helper)在各專案的 `.claude/rules/`。
 
-- Before writing, look at how the same kind of thing is done now (neighbouring files, the architecture in CLAUDE.md) and do it the same way. When that cannot be done, say so with the reason and let me decide before writing the exception.
-- A new kind of thing (a message type, a state, an error, a setting) goes into the type that already exists and its one path: a new enum variant, a new `match` arm, the same functions as its kind. No string constant beside it, no hand-written `format!`, no special branch.
-- Put code in the right layer and follow the naming of its neighbours.
+## 命名
 
-## Naming
+- 常數名稱標單位(`*_SECS`、`*_MINUTES`、`*_HOURS`)或用 `Duration`;大數字用 `_` 分隔(`100_000`)。
+- 測試名稱是一句描述行為的話(`an_expired_token_is_rejected`),不加 `test_` 前綴。
 
-- Implementations are named after their backend: `Pg<Name>Repository`, `Redis<Name>Cache`, `Default<Name>Service`; test doubles `InMemory<Name>Cache` (in the file of the Redis one) or `Noop<Name>Cache` (`tests/common/mod.rs`).
-- DTO files are `<resource>_req.rs` / `<resource>_resp.rs`, types `*Request`, `*QueryRequest`, `*Response`; service types `*Input` / `*Output`.
-- A constant says its unit in its name (`*_SECS`, `*_MINUTES`, `*_HOURS`) or is a `Duration`; big numbers with `_` (`100_000`).
-- A test is named by a sentence about the behaviour (`a_reading_of_0_is_no_value`), no `test_` prefix (the old decoder tests still have it).
+## 註解與文件
 
-## Comments and docs
+- `///`:用簡短英文句子說明這個項目是什麼、代表什麼,以及什麼時候是 `None`;不說它怎麼寫的。
+- `//`:小寫的片語,說明原因(`// retry once: the first call after idle often times out`)。
+- 只放一個概念的 module,開頭用 `//!` 說明它放什麼、相鄰的東西在哪裡。
+- 原因不明顯的測試加 `///`。
 
-- `///`: plain short English sentences saying what the item is or means, and when it is `None`; not how it is coded.
-- `//`: a lowercase phrase that gives the reason (`// 0 is what the watch sends when it has not measured: no value`).
-- A rule that comes from outside the code names its source and date: the vendor (`vendor, 2026-11-03`), the PDF, a measurement.
-- A module that holds one concept starts with `//!` saying what it holds and where its neighbours are.
-- A test whose reason is not obvious gets a `///`.
+## 型別與所有權
 
-## Enums and fixed sets
+- 參數用借用的型別(`&str`、`&[T]`、`impl AsRef<Path>`),回傳擁有的值;不為了過編譯而 `clone()`,真的要 clone 時想一下所有權該怎麼放。
+- ID、單位這類值用 newtype(`struct UserId(i64)`),不讓不同意義的數字互相傳錯。
+- 數字轉型用 `TryFrom` / `try_into()`,不用可能截斷或變號的 `as`。
+- 可見度給最小的:預設不 `pub`,跨 module 用 `pub(crate)`。
+- 迭代器優先於手寫索引迴圈;`Option` / `Result` 用 `?`、`map`、`ok_or_else` 串,不層層 `match`。
 
-- A set of related fixed values (the type words of a protocol, the names of states) is an enum (strum), not a row of loose `const &str`.
-- A list that changes (device types `100, 102, 103`) is never written out: make it from its one source (the enum, the settings), so a new value cannot be forgotten.
-- A string enum derives `strum::Display, EnumString` (`EnumIter` when every value is listed) with `#[strum(serialize_all = "snake_case")]`, and `#[serde(rename_all = "snake_case")]` when it is in JSON. A name that must stay fixed is set with `#[strum(serialize = "...")]`; with several, give `to_string`.
-- A number enum stored in a table or sent as JSON is `#[repr(i16)]` + `Serialize_repr`/`Deserialize_repr` + `sqlx::Type` (`SMALLINT`), with `#[default] Unspecified = 0`.
-- A protocol number enum is `num_enum::{FromPrimitive, IntoPrimitive}` with `#[num_enum(catch_all)] Other(n)`: an unknown value is kept as it came.
-- A variant whose meaning is not plain from its name gets a `///`. `ErrorCode` and `ActivityAction` are contracts: add, never rename or remove.
+## 錯誤
 
-## No value
+- Library 程式碼回傳 `thiserror` 的型別化錯誤;`anyhow` 只用在啟動流程和 binary。
+- 測試以外不用 `unwrap()`;只有失敗代表程式本身有 bug 時(常數一定合法)用 `expect("why it cannot fail")`。
+- 自己的 enum 做 `match` 時不寫 `_ =>`,讓新增 variant 時編譯器指出每個要處理的地方。
 
-- Missing or meaningless data is `None` (NULL), never a made-up 0 or default. A placeholder of the device becomes `None` where it is read: `Some(x).filter(|&v| v != 0)`, `(cond).then(|| ..)`, a small helper (`nonzero`).
-- `unwrap_or_default()` only where empty really is the value: a list, a missing filter, an `Unspecified` enum.
-- Code that depends on the time takes `now: DateTime<Utc>` (`status_at(now)`, `history_since(now)`) instead of calling `Utc::now()` inside, so a test can fix the time.
+## Async
 
-## Errors
+- async 路徑裡不做阻塞的事(檔案 I/O、CPU 重的計算、同步鎖等待):用 async 版本或 `spawn_blocking`。
+- `std::sync::Mutex` 的 guard 不跨 `.await`;需要時用 `tokio::sync::Mutex`,或先把資料取出來再 await。
+- `tokio::spawn` 出去的工作要有人收 `JoinHandle` 或有關閉的方式;不留孤兒 task。
+- Channel 用有界的,滿了怎麼辦要明確決定(等待、丟棄、回報)。
 
-- A message a user sees is `ServiceError::<Kind>(Reason::new(ErrorCode::X, "text").param("max", n))`; the new code goes into `ErrorCode` under its group comment, with a `///`. A plain `"text".into()` takes the generic code of its kind.
-- Services return `ServiceResult<T>`, repositories `Result<T, sqlx::Error>`, caches `Result<T, CacheError>`; the service converts them.
+## 工具
 
-## Traits
+- `cargo fmt`、`cargo clippy` 沒有 warning;`#[allow(...)]` 旁邊要寫原因。
+- 固定的 SQL 用 `sqlx::query!` / `query_as!`(編譯期檢查);動態組出來的用 `QueryBuilder` 加綁定參數。
 
-- Every repository, cache and service trait is `#[async_trait] pub trait X: Send + Sync`; each method is documented in the trait, with its preconditions ("call it in a transaction").
-- A repository's filter and row structs sit at the top of its file; the filter derives `Default` and its fields are optional.
+## Enum
 
-## Constants
+- 字串 enum derive `strum::Display, EnumString`(需要列出所有值時加 `EnumIter`),加 `#[strum(serialize_all = "snake_case")]`;會出現在 JSON 裡的再加 `#[serde(rename_all = "snake_case")]`。名稱必須固定的用 `#[strum(serialize = "...")]`;有多個時給 `to_string`。
+- 協定的數字 enum 用 `num_enum::{FromPrimitive, IntoPrimitive}` 加 `#[num_enum(catch_all)] Other(n)`:未知的值原樣保留。
+- 名稱看不出意義的 variant 加 `///`。
 
-- A product rule goes in `models/limits.rs`, a limit of the machine in `core/limits.rs`; a constant used by one file stays in that file.
-- Every constant has a `///` saying why the number is what it is, and where else it is repeated (frontend, OpenAPI text).
+## Log
 
-## DTOs and handlers
+- `tracing::warn!(user_id = %id, error = %e, "lowercase message")`:macro 用完整路徑(不 `use tracing`),錯誤寫成 `error = %e`。
 
-- DTOs derive `Serialize` or `Deserialize` + `ToSchema` (`IntoParams` for a query) with `#[serde(rename_all = "camelCase")]`; the `///` of each field is the API doc.
-- A request becomes an input by `impl From<XRequest> for XInput` (`into_input()` when it can fail), an output becomes a response by `impl From<XOutput> for XResponse`; defaults such as `page.unwrap_or(1)` go in that conversion.
-- A `validator` rule carries `code = "..."` and `message`, and takes its limit from `models::limits` (`max = MAX_BULK_DEVICES`).
-- Handlers take the request with `AppJson`, `AppQuery`, `AppPath`, never axum's `Json`/`Query`/`Path` extractors (`axum::Json` only wraps a response); return `ApiResult<impl IntoResponse>`, call `state.services.<x>`, and hold no logic.
-- `#[utoipa::path]` lists every status, with a `description` that names the `ErrorCode`s of it.
+## 測試
 
-## Logs
-
-- `tracing::warn!(user_id = %id, error = %e, "lowercase message")`: the macro fully qualified (no `use tracing`), the error as `error = %e`, the message in lowercase saying what was not done.
-
-## Tests
-
-- Unit tests are `#[cfg(test)] mod tests { use super::*; ... }` at the end of the file; helpers shared across modules are `#[cfg(test)] pub(crate) fn` (`secs`, `beacon`, `test_settings`).
-- Times are fixed where order or a window matters: `Utc.with_ymd_and_hms(2026, 10, 1, 8, 0, 0).unwrap() + Duration::minutes(m)` behind a local `t(..)`/`at(..)`.
-- An e2e test builds its services with the `make_*_service*` helpers and the stubs of `tests/common/mod.rs`, inserts records with `TestRecord::insert`, accounts with `unique_account(prefix)`; a new shared helper goes there, not in the test file.
-- Doubles are the hand-written `InMemory*`/`Noop*` stubs or a real Postgres; no new `mockall` mocks.
-- A regression test is a sentence naming the case, with the smallest literal input and a comment on its bytes.
+- 單元測試放在檔案結尾的 `#[cfg(test)] mod tests { use super::*; ... }`;跨 module 共用的 helper 是 `#[cfg(test)] pub(crate) fn`。
+- 固定時間的寫法:`Utc.with_ymd_and_hms(2026, 10, 1, 8, 0, 0).unwrap() + Duration::minutes(m)`,包在區域的 `t(..)`/`at(..)` 後面。
+- 不新增 `mockall` mock。
+- 回歸測試的輸入是最小的字面值,輸入的意義不明顯時加註解。
