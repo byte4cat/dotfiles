@@ -21,7 +21,7 @@
 - 讀檔案：若遇到 PDF 檔案，請先透過 sub-agent 將其轉為 Markdown 格式（例如同檔名的 .md 檔案），後續僅讀取該 Markdown 內容，請勿直接讀取 PDF。
 
 ## 寫程式碼
-- Rust 的寫法規則在 `~/.claude/rules/rust.md`,讀或改 `.rs` 時才載入。讀、改 `.rs` 要用 Read/Write/Edit 工具,不要用 shell 腳本(`sed`、`python`…),否則規則不會載入。
+- Rust 的寫法規則在 `~/.claude/rules/rust.md`,用 Read/Write/Edit 工具碰到 `.rs` 時才載入(shell 腳本不會觸發)。改 `.rs` 之前,先用 Read 讀過至少一個 `.rs` 檔,確保規則已載入(`/compact` 之後再讀一次);之後大量機械式修改可以用腳本,`cargo fmt`、git、sqlx 等工具不受限。
 
 ## 輸出清晰度
 
