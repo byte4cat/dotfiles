@@ -84,6 +84,25 @@ bindkey -M viins '^E' end-of-line
 bindkey -M viins '^W' backward-kill-word
 bindkey -M viins '^U' backward-kill-line
 
+# vi mode 預設沒有綁 Ctrl/Alt+方向鍵、Home/End、Delete,在這裡補上(插入、指令模式都可用)
+for keymap in viins vicmd; do
+    bindkey -M $keymap '^[[1;5D' backward-word      # Ctrl+←
+    bindkey -M $keymap '^[[1;5C' forward-word       # Ctrl+→
+    bindkey -M $keymap '^[[1;3D' backward-word      # Alt+←
+    bindkey -M $keymap '^[[1;3C' forward-word       # Alt+→
+    bindkey -M $keymap '^[[H'    beginning-of-line  # Home
+    bindkey -M $keymap '^[OH'    beginning-of-line
+    bindkey -M $keymap '^[[1~'   beginning-of-line  # Home(tmux 內)
+    bindkey -M $keymap '^[[F'    end-of-line        # End
+    bindkey -M $keymap '^[OF'    end-of-line
+    bindkey -M $keymap '^[[4~'   end-of-line        # End(tmux 內)
+    bindkey -M $keymap '^[[3~'   delete-char        # Delete
+done
+bindkey -M viins '^[b'     backward-word            # Alt+b
+bindkey -M viins '^[f'     forward-word             # Alt+f
+bindkey -M viins '^[[3;5~' kill-word                # Ctrl+Delete
+bindkey -M viins '^[^?'    backward-kill-word       # Alt+Backspace(ghostty 的 Ctrl+Backspace 也送這個)
+
 # 快速搜尋歷史記錄 (輸入 gacp 按上，會只顯示 gacp 的歷史)
 bindkey '^[[A' history-substring-search-up
 bindkey '^[[B' history-substring-search-down

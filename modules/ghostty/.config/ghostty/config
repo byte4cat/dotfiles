@@ -35,6 +35,9 @@ copy-on-select = true
 keybind = "ctrl+shift+f=scroll_page_fractional:0.5"
 keybind = "ctrl+shift+b=scroll_page_fractional:-0.5"
 
+# Ctrl+Backspace 刪一個字:預設送 ^H,在 tmux 裡會被 C-h(切 pane)攔走,改送 Alt+Backspace
+keybind = "ctrl+backspace=text:\x1b\x7f"
+
 # remove toggle fullscreen
 keybind = "ctrl+enter=unbind"
 keybind = "shift+enter=unbind"
