@@ -24,7 +24,7 @@
 - 不分語言的寫法規則在 `~/.claude/rules/coding.md`(沒有 `paths`,每次都載入,包含註解一律用英文)。
 - Rust 的寫法規則在 `~/.claude/rules/rust.md`,用 Read/Write/Edit 工具碰到 `.rs` 時才載入(shell 腳本不會觸發)。改 `.rs` 之前,先用 Read 讀過至少一個 `.rs` 檔,確保規則已載入(`/compact` 之後再讀一次);之後大量機械式修改可以用腳本,`cargo fmt`、git、sqlx 等工具不受限。
 - Go 的寫法規則在 `~/.claude/rules/go.md`,載入方式同上(碰到 `.go` 才載入;改之前先 Read 一個 `.go` 檔),`gofmt`、`make`、git 等工具不受限。
-- TS / JS 的寫法規則在 `~/.claude/rules/typescript.md`,Vue 在 `~/.claude/rules/vue.md`,載入方式同上(碰到對應副檔名才載入;改之前先 Read 一個該類檔案),套件管理器、formatter、git 等工具不受限。
+- TS / JS 的寫法規則在 `~/.claude/rules/typescript.md`,Vue 在 `~/.claude/rules/vue.md`,Nuxt 在 `~/.claude/rules/nuxt.md`(用路徑限定),載入方式同上(碰到對應副檔名才載入;改之前先 Read 一個該類檔案),套件管理器、formatter、git 等工具不受限。
 
 ## 輸出清晰度
 

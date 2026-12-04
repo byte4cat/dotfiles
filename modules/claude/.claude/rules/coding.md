@@ -1,6 +1,6 @@
 # 寫程式碼(所有語言共用)
 
-各語言的細節在 `rust.md`、`go.md`、`typescript.md`(TS / JS)、`vue.md`;這裡是不分語言都適用的規則。
+各語言的細節在 `rust.md`、`go.md`、`typescript.md`(TS / JS)、`vue.md`、`nuxt.md`;這裡是不分語言都適用的規則。
 
 ## 順著既有的模式
 

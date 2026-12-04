@@ -7,7 +7,7 @@ paths:
 
 # Vue 程式碼
 
-共用規則在 `coding.md`,TS 的規則在 `typescript.md`;這裡只放 Vue 特有、不分專案的。專案用 Nuxt 時,照 Nuxt 的慣例(auto-import、`useFetch` / `useAsyncData`、目錄結構)。
+共用規則在 `coding.md`,TS 的規則在 `typescript.md`;這裡只放 Vue 特有、不分專案的。專案用 Nuxt 時另見 `nuxt.md`。
 
 ## 元件
 
@@ -47,7 +47,7 @@ paths:
 
 ## 資料取得
 
-- API 呼叫集中在一層(`api/`、composable 或 Nuxt 的 `useFetch`),元件不直接散落 `fetch`。
+- API 呼叫集中在一層(`api/` 或 composable;Nuxt 見 `nuxt.md`),元件不直接散落 `fetch`。
 - 每個請求都處理三種狀態:載入中、成功、失敗;失敗要顯示給使用者,不只 `console.error`。
 - 元件卸載或參數變化時,取消或忽略過期的請求結果。
 
