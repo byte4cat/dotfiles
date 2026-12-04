@@ -21,10 +21,23 @@
 - 讀檔案：若遇到 PDF 檔案，請先透過 sub-agent 將其轉為 Markdown 格式（例如同檔名的 .md 檔案），後續僅讀取該 Markdown 內容，請勿直接讀取 PDF。
 
 ## 寫程式碼
-- 不分語言的寫法規則在 `~/.claude/rules/coding.md`(沒有 `paths`,每次都載入,包含註解一律用英文)。
-- Rust 的寫法規則在 `~/.claude/rules/rust.md`,用 Read/Write/Edit 工具碰到 `.rs` 時才載入(shell 腳本不會觸發)。改 `.rs` 之前,先用 Read 讀過至少一個 `.rs` 檔,確保規則已載入(`/compact` 之後再讀一次);之後大量機械式修改可以用腳本,`cargo fmt`、git、sqlx 等工具不受限。
-- Go 的寫法規則在 `~/.claude/rules/go.md`,載入方式同上(碰到 `.go` 才載入;改之前先 Read 一個 `.go` 檔),`gofmt`、`make`、git 等工具不受限。
-- TS / JS 的寫法規則在 `~/.claude/rules/typescript.md`,Vue 在 `~/.claude/rules/vue.md`,Nuxt 在 `~/.claude/rules/nuxt.md`(用路徑限定),載入方式同上(碰到對應副檔名才載入;改之前先 Read 一個該類檔案),套件管理器、formatter、git 等工具不受限。
+各語言的寫法規則在 `~/.claude/rules/`。`coding.md` 沒有 `paths`,每次都載入;其他的只在用 Read/Write/Edit 碰到對應檔案時才載入(shell 腳本不會觸發)。改程式碼之前,先用 Read 讀過至少一個該類檔案,確保規則已載入(`/compact` 之後再讀一次);之後大量機械式修改可以用腳本,formatter、套件管理器、git 等工具不受限。
+
+| 規則檔 | 適用 | 載入時機 |
+|---|---|---|
+| `coding.md` | 所有語言(含「註解一律用英文」) | 每次 |
+| `rust.md` | Rust | `.rs` |
+| `go.md` | Go | `.go` |
+| `typescript.md` | TypeScript / JavaScript | `.ts`、`.tsx`、`.js`、`.mjs`、`.vue`… |
+| `vue.md` | Vue | `.vue`、`composables/`、`stores/` |
+| `nuxt.md` | Nuxt(只在 Nuxt 專案適用) | `nuxt.config.*`、`pages/`、`server/`… |
+| `react.md` | React | `.jsx`、`.tsx`、`hooks/` |
+| `nextjs.md` | Next.js(只在 Next.js 專案適用) | `next.config.*`、`app/`、`pages/`… |
+| `python.md` | Python | `.py`、`pyproject.toml` |
+| `dart.md` | Dart / Flutter | `.dart`、`pubspec.yaml` |
+| `shell.md` | Shell 腳本 | `.sh`、`.bash`、`.zsh`、`bin/` |
+
+專案專屬的規則放在各專案的 `.claude/rules/`。
 
 ## 輸出清晰度
 

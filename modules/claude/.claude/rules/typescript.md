@@ -13,7 +13,7 @@ paths:
 
 # TypeScript / JavaScript 程式碼
 
-共用規則在 `coding.md`;Vue 元件另見 `vue.md`。這裡只放 TS / JS 特有、不分專案的。
+共用規則在 `coding.md`;Vue 另見 `vue.md`,React 另見 `react.md`。這裡只放 TS / JS 特有、不分專案的。
 
 ## 語言與工具
 
