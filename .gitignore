@@ -130,7 +130,6 @@ leetcode-cli
 **/tmp
 hide/
 
-# Claude Code: only track skills (global gitignore ignores .claude/)
+# Claude Code: track the whole module (global gitignore ignores .claude/); keep secrets out of it
 !modules/claude/.claude/
-modules/claude/.claude/*
-!modules/claude/.claude/skills/
+!modules/claude/.claude/CLAUDE.md
