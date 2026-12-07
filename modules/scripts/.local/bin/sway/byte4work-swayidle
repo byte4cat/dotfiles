@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Start or toggle swayidle for Sway (idle cursor hide, lock, DPMS).
+# Usage: byte4work-swayidle <start|toggle>
+# The Sway config runs `start`; the quick menu's "Toggle Sleep" runs `toggle`.
+set -euo pipefail
+
+# swaylock-effects options (--screenshots, --effect-*), not plain swaylock.
+readonly LOCK_CMD='swaylock --screenshots --clock --indicator --indicator-radius 100 --indicator-thickness 7 --effect-blur 7x5 --effect-vignette 0.5:0.5 --ring-color 3b4252 --key-hl-color 88c0d0 --inside-color 2e344088 --separator-color 00000000 --font "JetBrainsMono Nerd Font" --text-color d8dee9'
+
+# Hide the cursor after 5 s idle, lock after 300 s, turn screens off after 600 s.
+start() {
+	exec swayidle -w \
+		timeout 5 'swaymsg seat seat0 hide_cursor 5000' \
+		resume 'swaymsg seat seat0 cursor move 0 0' \
+		timeout 300 "$LOCK_CMD" \
+		timeout 600 'swaymsg "output * dpms off"' \
+		resume 'swaymsg "output * dpms on"' \
+		before-sleep "$LOCK_CMD"
+}
+
+toggle() {
+	if pgrep -u "$UID" -x swayidle >/dev/null; then
+		pkill -u "$UID" -x swayidle
+		notify-send "Swayidle" "已關閉 (休眠停用)" -i dialog-warning
+	else
+		setsid -f "$0" start >/dev/null 2>&1 </dev/null
+		notify-send "Swayidle" "已啟動 (休眠啟用)" -i preferences-desktop-screensaver
+	fi
+}
+
+case "${1:-}" in
+start) start ;;
+toggle) toggle ;;
+*)
+	echo "usage: byte4work-swayidle <start|toggle>" >&2
+	exit 1
+	;;
+esac

@@ -13,6 +13,7 @@
 SCRIPTS_COMMON_DIR="$HOME/.local/bin/common"
 SCRIPTS_WAYLAND_DIR="$HOME/.local/bin/wayland"
 SCRIPTS_HYPRLAND_DIR="$HOME/.local/bin/hyprland"
+SCRIPTS_SWAY_DIR="$HOME/.local/bin/sway"
 ASSETS_DIR="$HOME/.local/share/byte4work/assets"
 
 WALKER_ARGS=(--dmenu --width 644 --minheight 1 --maxheight 300)
@@ -280,7 +281,11 @@ action_power_profile() {
 }
 
 action_toggle_sleep() {
-	"$SCRIPTS_HYPRLAND_DIR/byte4work-hypridle-toggle"
+	if [ "${XDG_CURRENT_DESKTOP:-}" = "Hyprland" ]; then
+		"$SCRIPTS_HYPRLAND_DIR/byte4work-hypridle-toggle"
+	else
+		"$SCRIPTS_SWAY_DIR/byte4work-swayidle" toggle
+	fi
 }
 
 # ---------- VPN ----------

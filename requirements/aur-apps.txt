@@ -17,3 +17,6 @@ sunshine
 zen-browser-bin
 zoom
 zsh-theme-powerlevel10k-git
+
+# Fallback desktop (Sway): the lock screen uses swaylock-effects options
+swaylock-effects
