@@ -24,7 +24,9 @@ if [ -z "$selected_monitor" ]; then
 	exit 0
 fi
 
-if hyprctl $INSTANCE_FLAG monitors | grep -q "$selected_monitor"; then
+# Exact name match: a substring match would treat DP-1 as active when only
+# DP-10 is. `hyprctl monitors` (without "all") lists only enabled monitors.
+if hyprctl $INSTANCE_FLAG -j monitors | jq -e --arg name "$selected_monitor" 'any(.[]; .name == $name)' >/dev/null; then
 	hyprctl $INSTANCE_FLAG eval "hl.monitor({ output = \"$selected_monitor\", disabled = true })"
 	echo "[$(date)] 🖥️  $selected_monitor Disable" | tee -a "$LOG_PATH"
 	notify-send "🖥️ Monitor" "$selected_monitor Disable" -t 2000

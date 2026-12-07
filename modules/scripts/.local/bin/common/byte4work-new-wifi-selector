@@ -1,48 +1,65 @@
 #!/usr/bin/env bash
 
 # 腳本名稱: ~/.config/rofi/wifi/wifinew.sh (掃描/連線新網路)
+set -euo pipefail
 
-# 設定 Walker/dmenu 模式的外觀參數
-WALKER_OPTIONS="--dmenu -p"
+readonly WIFI_ICON="$HOME/.local/share/byte4work/assets/wifi.png"
 
-# 1. 獲取並整理 Wi-Fi 網路列表 (SSID, 頻道, 訊號)
-WIFI_ICON=$HOME/.local/share/byte4work/assets/wifi.png
-WIFI_RAW=$(nmcli -t -f SSID,CHAN,SIGNAL device wifi list | sed '1d')
+main() {
+	# 1. 獲取並整理 Wi-Fi 網路列表 (訊號, 頻道, SSID)
+	# SSID goes last and escaping is off, so an SSID containing ":" stays
+	# whole in the last field. nmcli -t prints no header line.
+	local raw
+	raw=$(nmcli -t -e no -f SIGNAL,CHAN,SSID device wifi list)
 
-# 檢查列表是否為空
-[ -z "$WIFI_RAW" ] && notify-send -i "$WIFI_ICON" "🚫 No WiFi Networks Found" && exit 1
+	# 2. 格式化列表並標示頻率 (SSID [頻率] (訊號))
+	# The menu shows "SSID [band] (signal)", but the SSID itself may contain
+	# brackets, so keep a map from each menu line back to its SSID.
+	local -A ssid_by_line=() seen=()
+	local lines=() signal chan ssid band line
+	while IFS=: read -r signal chan ssid; do
+		[[ -z "$ssid" ]] && continue # 略過隱藏網路
+		if ((chan > 14)); then
+			band="[5G]"
+		else
+			band="[2.4G]"
+		fi
+		# Several access points can share an SSID; keep the strongest, which
+		# comes first because the list is sorted by signal.
+		[[ -n "${seen[$ssid]+x}" ]] && continue
+		seen[$ssid]=1
+		line=$(printf "%-30s %s (%s)" "$ssid" "$band" "$signal")
+		ssid_by_line[$line]=$ssid
+		lines+=("$line")
+	done < <(sort -t: -k1,1nr <<<"$raw")
 
-# 2. 格式化列表並標示頻率 (SSID [頻率] (訊號))
-WIFI_FORMATTED=$(echo -e "$WIFI_RAW" | while IFS=: read -r SSID CHAN SIGNAL; do
-    if [ -z "$SSID" ]; then
-        continue # 略過隱藏網路
-    fi
+	# 檢查列表是否為空
+	if ((${#lines[@]} == 0)); then
+		notify-send -i "$WIFI_ICON" "🚫 No WiFi Networks Found"
+		exit 1
+	fi
 
-    if [ "$CHAN" -gt 14 ]; then
-        FREQ_TAG="[5G]"
-    else
-        FREQ_TAG="[2.4G]"
-    fi
+	# 3. 使用 Walker 顯示選單
+	local chosen
+	chosen=$(printf "%s\n" "${lines[@]}" | walker --dmenu -p "Scan & Connect") || exit 0
 
-    printf "%-30s %s (%s)\n" "$SSID" "$FREQ_TAG" "$SIGNAL"
-done | sort -r)
+	# 4. 提取選中的 SSID
+	[[ -z "$chosen" ]] && exit 0
+	ssid=${ssid_by_line[$chosen]:-}
+	if [[ -z "$ssid" ]]; then
+		notify-send -i "$WIFI_ICON" "❌ Unknown selection" "$chosen"
+		exit 1
+	fi
 
-# 3. 使用 Walker 顯示選單
-chosen_line=$(echo -e "$WIFI_FORMATTED" | walker $WALKER_OPTIONS "Scan & Connect")
+	# --- 5. 連線（依賴 PolicyKit 代理進行身份驗證） ---
+	notify-send -i "$WIFI_ICON" "📶 Connecting to $ssid..."
 
-# 4. 提取選中的 SSID
-[ -z "$chosen_line" ] && exit 0
-SSID=$(echo "$chosen_line" | sed -E 's/(\[|\().*//' | xargs)
+	# 如果需要密碼，PolicyKit 代理會彈出密碼提示框。
+	if nmcli device wifi connect "$ssid"; then
+		notify-send -i "$WIFI_ICON" "✅ Connection Successful" "Connected to $ssid."
+	else
+		notify-send -i "$WIFI_ICON" "❌ Connection Failed" "Could not connect to $ssid. (PolicyKit Agent required for new networks)"
+	fi
+}
 
-# --- 5. 連線（依賴 PolicyKit 代理進行身份驗證） ---
-
-notify-send -i "$WIFI_ICON" "📶 Connecting to $SSID..."
-
-# 如果需要密碼，PolicyKit 代理會彈出密碼提示框。
-nmcli device wifi connect "$SSID"
-
-if [ $? -eq 0 ]; then
-    notify-send -i "$WIFI_ICON" "✅ Connection Successful" "Connected to $SSID."
-else
-    notify-send -i "$WIFI_ICON" "❌ Connection Failed" "Could not connect to $SSID. (PolicyKit Agent required for new networks)"
-fi
+main "$@"
