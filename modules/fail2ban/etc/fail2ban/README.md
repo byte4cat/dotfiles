@@ -1,5 +1,7 @@
-need root permission, may need to do it manually
+`/etc` needs root, so `sync_dotfiles` skips this package. Install the jail
+by hand from the repository root:
 
 ```sh
-sudo stow -t /etc/fail2ban ./config/etc/fail2ban
+sudo install -m 644 modules/fail2ban/etc/fail2ban/jail.local /etc/fail2ban/jail.local
+sudo systemctl restart fail2ban
 ```
