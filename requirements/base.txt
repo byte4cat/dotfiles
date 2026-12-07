@@ -1,0 +1,57 @@
+# Required on every machine: build base, shell and system services.
+# One package per line; text after "#" is ignored. Installed with pacman.
+
+# Build base (also needed to bootstrap yay)
+git
+git-lfs
+base-devel
+ccache
+linux-headers
+unrar
+unzip
+tar
+7zip
+stow
+git-delta
+
+# Networking, audio and services
+networkmanager
+network-manager-applet
+bluez
+bluez-utils
+fail2ban
+pipewire
+wireplumber
+pipewire-pulse
+pipewire-alsa
+pipewire-jack
+gst-plugin-pipewire
+openssh
+cronie
+zram-generator
+timeshift
+reflector
+
+# CLI tools
+curl
+jq
+ripgrep
+fd
+fzf
+bat
+eza
+tree
+btop
+htop
+ncdu
+sudo
+less
+wget
+xdg-utils
+inotify-tools
+
+# Zsh
+zsh
+zsh-autosuggestions
+zsh-history-substring-search
+zsh-syntax-highlighting

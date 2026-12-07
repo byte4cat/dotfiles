@@ -1,0 +1,95 @@
+# Required on every machine: Hyprland desktop, fonts, input method and media.
+# One package per line; text after "#" is ignored. Installed with pacman.
+
+# Hyprland session
+hyprland
+hyprlock
+hypridle
+uwsm
+xdg-desktop-portal-hyprland
+xdg-desktop-portal-gtk
+qt5-wayland
+qt6-wayland
+polkit-kde-agent
+power-profiles-daemon
+libpulse
+pavucontrol
+blueman
+
+# Shell UI and launchers
+quickshell
+swaync
+swayosd
+rofi
+waybar
+dunst
+matugen
+awww
+libnotify
+wofi
+wtype
+
+# Desktop utilities
+cliphist
+wl-clipboard
+grim
+slurp
+satty
+brightnessctl
+playerctl
+fastfetch
+yazi
+zoxide
+thunar
+thunar-archive-plugin
+file-roller
+gvfs
+tumbler
+ffmpegthumbnailer
+gnome-disk-utility
+zathura
+zathura-pdf-poppler
+
+# Theme
+adw-gtk-theme
+nwg-look
+papirus-icon-theme
+
+# Terminals and browser
+ghostty
+alacritty
+kitty
+firefox
+
+# Multimedia
+ffmpeg
+mpv
+vlc
+vlc-plugin-ffmpeg
+vlc-plugin-live555
+vlc-plugins-all
+vlc-plugins-extra
+libva-utils
+libvdpau
+spotify-launcher
+spotify-player
+signal-desktop
+
+# Input method
+fcitx5-rime
+fcitx5-chinese-addons
+fcitx5-configtool
+fcitx5-gtk
+rime-double-pinyin
+
+# Fonts
+ttf-jetbrains-mono-nerd
+ttf-nerd-fonts-symbols-mono
+ttf-liberation
+noto-fonts-cjk
+noto-fonts-emoji
+noto-fonts-extra
+woff2-font-awesome
+otf-font-awesome
+ttf-roboto
+adobe-source-sans-fonts

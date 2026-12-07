@@ -1,0 +1,57 @@
+# Required on every machine: compilers, language toolchains and editors.
+# One package per line; text after "#" is ignored. Installed with pacman.
+
+# Compilers and build tools
+cmake
+meson
+ninja
+gcc
+clang
+make
+pkgconf
+libxkbcommon
+libinput
+libxcb
+xcb-util
+xcb-util-keysyms
+xcb-util-wm
+xcb-util-renderutil
+gdb
+lld
+
+# Toolchains (rustup, fnm and Go tools are set up by install_arch_default_pkgs)
+rustup
+go
+fnm
+
+# Editors and terminal workflow
+neovim
+gvim
+code
+tmux
+starship
+tree-sitter
+television
+task
+words
+man-db
+man-pages
+
+# Linters and formatters shared by nvim and the shell (not installed by Mason)
+shellcheck
+shfmt
+stylua
+ruff
+uv
+opencode
+
+# Containers
+docker
+docker-compose
+docker-buildx
+
+# Markdown and document conversion
+typst
+python-markdown
+python-weasyprint
+python-pygments

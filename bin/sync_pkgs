@@ -1,32 +1,48 @@
-#!/bin/bash
+#!/usr/bin/env bash
+
+# ==============================================================================
+# Compare the package lists in requirements/ with this machine. Read-only: it
+# prints the differences and leaves deciding what goes into which list to you.
+# ==============================================================================
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REQUIREMENTS_DIR="$(dirname "$SCRIPT_DIR")/requirements"
 
-mkdir -p "$REQUIREMENTS_DIR"
+# Debug packages are pulled in by makepkg, not chosen by hand.
+readonly IGNORE_PATTERN='-debug$'
 
-echo "Analyzing system packages..."
+listed_pkgs() {
+	local file
+	for file in "$REQUIREMENTS_DIR"/*.txt; do
+		# go.txt holds Go module paths, not pacman packages.
+		[[ "$(basename "$file")" == go.txt ]] && continue
+		sed 's/#.*//; s/[[:space:]]*$//; /^[[:space:]]*$/d' "$file"
+	done | sort -u
+}
 
-# 1. 取得所有明確安裝（Explicitly installed）的包
-# -Qeq 只列出明確安裝的非依賴包
-# 這裡我們加上 grep -v 用來過濾掉你不想自動保存的開發調試包
-yay -Qeq | grep -vE '\-(debug|git|svn|hg|bzr)$' | sort >/tmp/explicit_pkgs.txt
+main() {
+	# Global so the EXIT trap can still see it after main returns.
+	tmp=$(mktemp -d)
+	trap 'rm -rf "${tmp:?}"' EXIT
 
-# 2. 取得官方倉庫中的所有包
-pacman -Slq | sort -u >/tmp/repo_pkgs.txt
+	listed_pkgs >"$tmp/listed"
+	pacman -Qqe | grep -vE -e "$IGNORE_PATTERN" | sort -u >"$tmp/explicit"
+	pacman -Qq | sort -u >"$tmp/installed"
+	pacman -Qqm | sort -u >"$tmp/foreign"
 
-# 3. 生成官方包列表 (交集)
-comm -12 /tmp/explicit_pkgs.txt /tmp/repo_pkgs.txt >"$REQUIREMENTS_DIR/pacman_list.txt"
+	echo "== Explicitly installed but not in any list =="
+	comm -23 "$tmp/explicit" "$tmp/listed" | while IFS= read -r pkg; do
+		if grep -qxF "$pkg" "$tmp/foreign"; then
+			echo "aur  $pkg"
+		else
+			echo "repo $pkg"
+		fi
+	done
 
-# 4. 生成 AUR 包列表 (差異集)
-# 使用 comm -23，從明確安裝列表中排除掉官方倉庫已有的包，剩下的就是 AUR/Foreign
-comm -23 /tmp/explicit_pkgs.txt /tmp/repo_pkgs.txt | grep -vE '\-(debug|git|svn|hg|bzr)$' >"$REQUIREMENTS_DIR/aur_list.txt"
+	echo
+	echo "== Listed but not installed =="
+	comm -13 "$tmp/installed" "$tmp/listed"
+}
 
-# 清理
-rm /tmp/explicit_pkgs.txt /tmp/repo_pkgs.txt
-
-echo "----------------------------------------"
-echo "Success! Packages categorized:"
-echo "- Official Repos: $(wc -l <"$REQUIREMENTS_DIR/pacman_list.txt") packages"
-echo "- AUR Packages:   $(wc -l <"$REQUIREMENTS_DIR/aur_list.txt") packages"
+main "$@"

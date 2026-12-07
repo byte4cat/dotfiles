@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+
+# ==============================================================================
+# Steps that need the dotfiles deployed first. Run by `install` after
+# sync_dotfiles; safe to run again.
+# ==============================================================================
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DOTFILES_DIR="$(dirname "$SCRIPT_DIR")"
+source "$DOTFILES_DIR/lib/common"
+
+readonly DEFAULT_WALLPAPER="$DOTFILES_DIR/modules/wallpapers/.local/share/wallpapers/wp12195667-arch-linux-4k-wallpapers.jpg"
+
+create_waypaper_state() {
+	# The Super+W hotkey script fails when this file does not exist.
+	local state_file="$HOME/.local/state/waypaper/default.toml"
+	[[ -f "$state_file" ]] && return 0
+	mkdir -p "$(dirname "$state_file")"
+	touch "$state_file"
+	info "Created empty Waypaper state file: $state_file"
+}
+
+install_nvim_plugins() {
+	info "Installing neovim plugins"
+	# Mason skips ensure_installed in headless mode, so language servers and
+	# formatters install on the first interactive nvim start instead.
+	nvim --headless "+Lazy! sync" +qa
+}
+
+apply_wallpaper() {
+	git -C "$DOTFILES_DIR" lfs pull
+	if [[ ! -f "$DEFAULT_WALLPAPER" ]]; then
+		warn "Wallpaper not found at $DEFAULT_WALLPAPER, skipping matugen."
+		return 0
+	fi
+	matugen image "$DEFAULT_WALLPAPER" --quiet
+	if [[ -z "${WAYLAND_DISPLAY:-}" ]]; then
+		warn "No Wayland session; set the wallpaper after logging in to Hyprland."
+		return 0
+	fi
+	pgrep -u "$UID" -x awww-daemon >/dev/null || setsid -f awww-daemon >/dev/null 2>&1
+	awww img "$DEFAULT_WALLPAPER"
+}
+
+main() {
+	create_waypaper_state
+	install_nvim_plugins
+	apply_wallpaper
+}
+
+main "$@"

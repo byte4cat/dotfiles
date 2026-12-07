@@ -2,195 +2,135 @@
 
 # ==============================================================================
 # Arch Linux System Deployment Script
+#
+# Installs every package listed in requirements/{base,dev,desktop,aur}.txt,
+# asks before installing the optional requirements/{apps,aur-apps}.txt, and
+# sets up toolchains and services. Dotfiles are deployed afterwards by
+# `install` (sync_dotfiles), followed by bin/post_sync_setup.
 # ==============================================================================
 set -euo pipefail
 
 # Load environment and common library functions
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DOTFILES_DIR="$(dirname "$SCRIPT_DIR")"
+REQUIREMENTS_DIR="$DOTFILES_DIR/requirements"
 source "$DOTFILES_DIR/lib/common"
 
-# System Base & Build Layer
-info "=== [1/7] System Base & Build Layer ==="
-if confirm "Perform a full system upgrade?"; then
-	sudo pacman -Syu --noconfirm
-fi
-sudo pacman -S --noconfirm --needed git git-lfs base-devel ccache linux-headers \
-	unrar unzip tar 7zip stow git-delta
+# read_list <file>: print one entry per line, without comments and blank lines
+read_list() {
+	local file="$REQUIREMENTS_DIR/$1"
+	[[ -f "$file" ]] || error "Package list not found: $file"
+	sed 's/#.*//; s/[[:space:]]*$//; /^[[:space:]]*$/d' "$file"
+}
 
-# AUR Helper (yay)
-if ! command -v yay &>/dev/null; then
+# pacman_install <list file>
+pacman_install() {
+	local pkgs
+	mapfile -t pkgs < <(read_list "$1")
+	sudo pacman -S --noconfirm --needed "${pkgs[@]}"
+}
+
+# aur_install <list file>
+aur_install() {
+	local pkgs
+	mapfile -t pkgs < <(read_list "$1")
+	yay -S --noconfirm --needed "${pkgs[@]}"
+}
+
+install_yay() {
+	command -v yay &>/dev/null && return 0
 	info "Installing yay..."
-	_tmp_dir=$(mktemp -d /tmp/yay-build-XXXXXX)
-	git clone https://aur.archlinux.org/yay.git "$_tmp_dir"
-	(cd "$_tmp_dir" && makepkg -si --noconfirm)
-	rm -rf "$_tmp_dir"
-fi
+	local tmp_dir
+	tmp_dir=$(mktemp -d /tmp/yay-build-XXXXXX)
+	git clone https://aur.archlinux.org/yay.git "$tmp_dir"
+	(cd "$tmp_dir" && makepkg -si --noconfirm)
+	rm -rf "${tmp_dir:?}"
+}
 
-# Developer Tooling (Compilers & Core Dependencies)
-info "=== [2/7] Developer Tooling ==="
-sudo pacman -S --noconfirm --needed \
-	cmake meson ninja gcc clang make pkg-config libxkbcommon \
-	libinput libxcb xcb-util xcb-util-keysyms xcb-util-wm xcb-util-renderutil \
-	zsh rustup tmux gdb lld vlc go starship fnm code neovim docker docker-compose docker-buildx \
-	words gvim man-db man-pages tree-sitter
+setup_toolchains() {
+	info "Setting up nodejs tool chain"
+	eval "$(fnm env --use-on-cd)"
+	fnm install --lts
 
-# for markdown and documents converts
-sudo pacman -S --noconfirm --needed \
-	typst python-markdown python-weasyprint python-pygments
+	info "Setting up rustup tool chain"
+	rustup default stable
 
-# Setup Node.js via FNM
-info "Setting up nodejs tool chain"
-eval "$(fnm env --use-on-cd)"
-fnm install --lts
-# Setup Rust
-info "Setting up rustup tool chain"
-rustup default stable
-# Setup docker
-info "Setting up docker environment"
-sudo systemctl enable --now docker
-# Add user to docker group if not already present
-if ! getent group docker | grep -q "\b$USER\b"; then
-	sudo usermod -aG docker "$USER"
-	success "Added $USER to docker group (requires re-login)."
-fi
+	info "Installing Go tools"
+	local module
+	while IFS= read -r module; do
+		go install "$module"
+	done < <(read_list go.txt)
+}
 
-# System Ecosystem, Audio & Networking
-info "=== [3/7] Ecosystem & Networking ==="
-sudo pacman -S --noconfirm --needed \
-	networkmanager network-manager-applet bluez bluez-utils fail2ban \
-	pipewire wireplumber pipewire-pulse pipewire-alsa pipewire-jack gst-plugin-pipewire \
-	openssh curl jq ripgrep fd fzf bat eza tree btop htop ncdu
+setup_docker() {
+	info "Setting up docker environment"
+	sudo systemctl enable --now docker
+	if ! grep -qw docker <<<"$(id -nG "$USER")"; then
+		sudo usermod -aG docker "$USER"
+		success "Added $USER to docker group (requires re-login)."
+	fi
+}
 
-sudo systemctl enable --now NetworkManager bluetooth fail2ban
-
-# Desktop Environment (Hyprland Infrastructure)
-info "=== [4/7] Desktop Environment ==="
-sudo pacman -S --noconfirm --needed \
-	fastfetch matugen rofi-wayland swaync thunar thunar-archive-plugin file-roller \
-	qt5-wayland qt6-wayland polkit-kde-agent adw-gtk-theme nwg-look dunst waybar yazi libnotify \
-	quickshell cliphist xdg-desktop-portal-hyprland grim slurp satty wl-clipboard \
-	brightnessctl playerctl swayosd awww zoxide gnome-disk-utility zathura zathura-pdf-poppler \
-	spotify-launcher
-
-info "=== AUR Custom Targets (yay) ==="
-yay -S --noconfirm --needed \
-	fzf-tab \
-	hyprshade \
-	waypaper \
-	elephant-bin \
-	elephant-bluetooth-bin \
-	elephant-calc-bin \
-	elephant-clipboard-bin \
-	elephant-desktopapplications-bin \
-	elephant-files-bin \
-	elephant-menus-bin \
-	elephant-providerlist-bin \
-	elephant-symbols-bin \
-	elephant-todo-bin \
-	elephant-unicode-bin \
-	elephant-websearch-bin \
-	walker-bin \
-	fcitx5-mcbopomofo-git \
-	mongodb-compass-bin \
-	networkmanager-fortisslvpn \
-	another-redis-desktop-manager-bin \
-	bruno-bin \
-	postman-bin \
-	freelens-bin \
-	localsend-bin
-# librewolf-bin \
-# wombat-bin # required webkit2gtk, outdated (project archive) since 2021.
-
-# Waypaper default state file
-# If this file doesn't exist, the hotkey script (Super+W) won't work.
-WAYPAPER_DIR="$HOME/.local/state/waypaper"
-WAYPAPER_STATE_FILE="$WAYPAPER_DIR/default.toml"
-if [ ! -f "$WAYPAPER_STATE_FILE" ]; then
-	mkdir -p "$WAYPAPER_DIR"
-	touch "$WAYPAPER_STATE_FILE"
-	echo "Created empty Waypaper default state file: $WAYPAPER_STATE_FILE"
-fi
-
-info "=== Installing Purchased Fonts ==="
-# Define the source of your purchased fonts
-PURCHASED_FONTS_DIR="$DOTFILES_DIR/private/fonts"
-
-if [ -d "$PURCHASED_FONTS_DIR" ]; then
-	# Create the user font directory
+install_purchased_fonts() {
+	local fonts_dir="$DOTFILES_DIR/private/fonts"
+	if [[ ! -d "$fonts_dir" ]]; then
+		warn "Purchased fonts directory not found, skipping..."
+		return 0
+	fi
 	mkdir -p "$HOME/.local/share/fonts"
-
-	# Copy all font files (ttf, otf) to the local font folder
-	cp "$PURCHASED_FONTS_DIR"/*.{ttf,otf} "$HOME/.local/share/fonts/" 2>/dev/null || true
-
-	# Refresh the font cache so the system detects the new files
-	fc-cache -fv
+	# Either extension may be missing; a failed glob is not an error.
+	cp "$fonts_dir"/*.{ttf,otf} "$HOME/.local/share/fonts/" 2>/dev/null || true
+	fc-cache -f
 	success "Purchased fonts installed successfully."
-else
-	warn "Purchased fonts directory not found, skipping..."
-fi
+}
 
-# Multimedia, Fonts & Input Methods
-info "=== [5/7] Multimedia, Fonts & Input ==="
-sudo pacman -S --noconfirm --needed \
-	ffmpeg mpv vlc-plugin-ffmpeg vlc-plugin-live555 vlc-plugins-all vlc-plugins-extra libva-utils libvdpau \
-	fcitx5-rime fcitx5-chinese-addons fcitx5-configtool fcitx5-gtk rime-double-pinyin \
-	ttf-jetbrains-mono-nerd ttf-liberation noto-fonts-cjk noto-fonts-emoji noto-fonts-extra \
-	ttf-font-awesome otf-font-awesome ttf-roboto adobe-source-sans-fonts
-yay -S onlyoffice-bin ttf-ms-win10-auto-zh_tw ttf-ms-win10-auto-zh_cn
+setup_shell() {
+	if [[ "${SHELL:-}" != "/bin/zsh" ]]; then
+		sudo chsh -s /bin/zsh "$USER"
+	fi
+	if [[ ! -d "$HOME/.tmux/plugins/tpm" ]]; then
+		git clone https://github.com/tmux-plugins/tpm "$HOME/.tmux/plugins/tpm"
+	fi
+}
 
-# Shell Configuration & Finalization
-info "=== [6/7] Finalizing Environment ==="
-# Set ZSH as default shell
-[ "${SHELL:-}" != "/bin/zsh" ] && sudo chsh -s /bin/zsh "$USER" || true
-sudo pacman -S --noconfirm --needed zsh-autosuggestions zsh-history-substring-search zsh-syntax-highlighting
+main() {
+	info "=== [1/6] System Base ==="
+	if confirm "Perform a full system upgrade?"; then
+		sudo pacman -Syu --noconfirm
+	fi
+	pacman_install base.txt
+	install_yay
+	sudo systemctl enable --now NetworkManager bluetooth fail2ban cronie
 
-# Setup Tmux Plugin Manager
-[ ! -d "$HOME/.tmux/plugins/tpm" ] && git clone https://github.com/tmux-plugins/tpm "$HOME/.tmux/plugins/tpm"
+	info "=== [2/6] Developer Tooling ==="
+	pacman_install dev.txt
+	setup_toolchains
+	setup_docker
 
-if [ -f "$SCRIPT_DIR/sync_dotfiles" ]; then
-	chmod +x "$SCRIPT_DIR/sync_dotfiles"
-	rm -f "$HOME/.config/hypr/hyprland.lua"
-	bash "$SCRIPT_DIR/sync_dotfiles"
-else
-	warn "Stow script not found, please run it manually."
-fi
+	info "=== [3/6] Desktop Environment ==="
+	pacman_install desktop.txt
+	sudo systemctl enable --now power-profiles-daemon
 
-# check if dotfile sync, so that neovim setting is right there
-# Neovim background install
-info "Setting up neovim plugins and LSP servers"
-export PATH="$HOME/.fnm:$PATH"
-export PATH="$HOME/.cargo/bin:$PATH"
-mkdir -p "$HOME/.local/state"
-nohup bash -c 'nvim --headless "+Lazy! sync" "+MasonUpdate" "+MasonInstallAll" +qa' >"$HOME/.local/state/nvim_install.log" 2>&1 &
-success "Neovim installation started in the background. Check logs at ~/.local/state/nvim_install.log"
+	info "=== [4/6] AUR Packages ==="
+	aur_install aur.txt
+	if confirm "Install optional apps (requirements/apps.txt, aur-apps.txt)?"; then
+		pacman_install apps.txt
+		aur_install aur-apps.txt
+	fi
 
-# Pull wallpapers
-git lfs pull
+	info "=== [5/6] Fonts & Shell ==="
+	install_purchased_fonts
+	setup_shell
 
-# Generate matugen colors
-DEFAULT_WALLPAPER="$HOME/dotfiles/modules/wallpapers/.local/share/wallpapers/wp12195667-arch-linux-4k-wallpapers.jpg"
-if [ -f "$DEFAULT_WALLPAPER" ]; then
-	matugen image "$DEFAULT_WALLPAPER" --quiet
-	# Launch awww-daemon if it's not running
-	pgrep -x awww-daemon >/dev/null || nohup awww-daemon >/dev/null 2>&1 &
-	awww img "$DEFAULT_WALLPAPER"
-else
-	warn "Wallpaper not found at $DEFAULT_WALLPAPER, skipping matugen initialization."
-fi
+	info "=== [6/6] Environment Check ==="
+	local service
+	for service in NetworkManager bluetooth fail2ban cronie power-profiles-daemon docker; do
+		if systemctl is-active --quiet "$service"; then
+			success "$service is running."
+		else
+			warn "$service is NOT running!"
+		fi
+	done
+}
 
-# Install main applications
-sudo pacman -S --noconfirm --needed ghostty alacritty awww firefox
-
-# Environment Health Check
-info "=== [7/7] Environment Check ==="
-for service in NetworkManager bluetooth fail2ban; do
-	systemctl is-active --quiet "$service" && success "$service is running." || warn "$service is NOT running!"
-done
-
-success "========================================="
-success "🎉 System deployment completed successfully!"
-echo "Note: Neovim plugins are being installed in the background."
-echo "You can monitor progress with: tail -f ~/.local/state/nvim_install.log"
-success "Please log out and log back in to apply all changes."
-success "========================================="
+main "$@"

@@ -1,0 +1,9 @@
+# Go tools installed with `go install` into $GOPATH/bin (nvim uses these, not Mason).
+# One module path per line; text after "#" is ignored.
+
+golang.org/x/tools/gopls@latest
+golang.org/x/tools/cmd/goimports@latest
+mvdan.cc/gofumpt@latest
+github.com/segmentio/golines@latest
+# Pinned to v1: v2 changed the config format, and projects still use v1 configs.
+github.com/golangci/golangci-lint/cmd/golangci-lint@v1.64.8

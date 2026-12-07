@@ -1,0 +1,19 @@
+# Optional: personal AUR apps. Installed with yay only when you answer yes
+# during install. One package per line; text after "#" is ignored.
+
+android-sdk-cmdline-tools-latest
+anydesk-bin
+brave-bin
+bridge-utils
+browsh-bin
+debtap
+discord-chat-exporter-cli
+downgrade
+librewolf-bin
+n-m3u8dl-re-bin
+osslsigncode
+qimgv-git
+sunshine
+zen-browser-bin
+zoom
+zsh-theme-powerlevel10k-git
