@@ -15,8 +15,8 @@ readonly IGNORE_PATTERN='-debug$'
 listed_pkgs() {
 	local file
 	for file in "$REQUIREMENTS_DIR"/*.txt; do
-		# go.txt holds Go module paths, not pacman packages.
-		[[ "$(basename "$file")" == go.txt ]] && continue
+		# go.txt and cargo.txt hold Go modules and crates, not pacman packages.
+		case "$(basename "$file")" in go.txt | cargo.txt) continue ;; esac
 		sed 's/#.*//; s/[[:space:]]*$//; /^[[:space:]]*$/d' "$file"
 	done | sort -u
 }

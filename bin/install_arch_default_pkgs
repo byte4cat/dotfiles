@@ -3,7 +3,8 @@
 # ==============================================================================
 # Arch Linux System Deployment Script
 #
-# Installs every package listed in requirements/{base,dev,desktop,aur}.txt,
+# Installs every package listed in requirements/{base,dev,desktop,aur}.txt
+# (plus go.txt and cargo.txt tools),
 # asks before installing the optional requirements/{apps,aur-apps}.txt, and
 # sets up toolchains and services. Dotfiles are deployed afterwards by
 # `install` (sync_dotfiles), followed by bin/post_sync_setup.
@@ -54,6 +55,12 @@ setup_toolchains() {
 
 	info "Setting up rustup tool chain"
 	rustup default stable
+
+	info "Installing cargo tools"
+	local crate
+	while IFS= read -r crate; do
+		cargo install --locked "$crate"
+	done < <(read_list cargo.txt)
 
 	info "Installing Go tools"
 	local module

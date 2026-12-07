@@ -19,10 +19,18 @@ xcb-util-renderutil
 gdb
 lld
 
-# Toolchains (rustup, fnm and Go tools are set up by install_arch_default_pkgs)
+# Toolchains (rustup, fnm, Go and cargo tools are set up by install_arch_default_pkgs)
 rustup
 go
 fnm
+
+# Rust tooling packaged by Arch; crates that are not packaged go in cargo.txt
+cargo-audit
+cargo-edit
+cargo-watch
+sqlx-cli
+tree-sitter-cli
+rustlings
 
 # Editors and terminal workflow
 neovim

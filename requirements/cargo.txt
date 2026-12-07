@@ -1,0 +1,7 @@
+# Rust tools installed with `cargo install --locked` into ~/.cargo/bin.
+# Only tools that Arch repos do not package; prefer pacman (dev.txt) otherwise.
+# One crate name per line; text after "#" is ignored.
+
+leetcode-cli
+# Used by the Hyprland autostart and the tmux status line.
+tomat

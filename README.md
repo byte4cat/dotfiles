@@ -71,6 +71,7 @@ The lists of packages to install are managed in separate files for simplicity:
 - `requirements/base.txt`, `dev.txt`, `desktop.txt`: required packages installed via `pacman`.
 - `requirements/aur.txt`: required AUR packages installed via `yay`.
 - `requirements/go.txt`: Go tools installed via `go install`.
+- `requirements/cargo.txt`: Rust tools Arch does not package, installed via `cargo install --locked`.
 - `requirements/apps.txt`, `aur-apps.txt`: optional apps; the installer asks before installing them.
 
 To add or remove packages, edit these files. Run `./bin/sync_pkgs` to see installed packages that no list mentions.
