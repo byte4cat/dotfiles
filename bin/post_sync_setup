@@ -22,10 +22,10 @@ create_waypaper_state() {
 }
 
 install_nvim_plugins() {
-	info "Installing neovim plugins"
+	info "Installing neovim plugins at the versions in lazy-lock.json"
 	# Mason skips ensure_installed in headless mode, so language servers and
 	# formatters install on the first interactive nvim start instead.
-	nvim --headless "+Lazy! sync" +qa
+	nvim --headless "+Lazy! restore" +qa
 }
 
 apply_wallpaper() {
