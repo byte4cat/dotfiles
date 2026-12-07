@@ -25,7 +25,6 @@ hl.on("hyprland.start", function()
 	exec("tomat daemon start")
 
 	-- UI 相關應用
-	-- exec("byte4work-launch-waybar")
 	exec("swaync")
 	exec("elephant")
 	exec("swayosd-server")

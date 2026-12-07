@@ -15,11 +15,6 @@ post_hook = '~/.config/matugen/post-hook-scripts/gtk-themes-reload'
 # [templates.qt]
 # input_path = '~/.config/matugen/templates/qt.conf'
 # output_path = '/tmp/qt/colors.conf'
-[templates.waybar]
-input_path = '~/.config/matugen/templates/waybar-V7.1.css'
-output_path = '~/.config/waybar/style.css'
-post_hook = 'pkill -SIGUSR2 waybar'
-
 [templates.hyprland]
 input_path = '~/.config/matugen/templates/hyprland-colors.lua'
 output_path = '~/.config/hypr/modules/colors.lua'
