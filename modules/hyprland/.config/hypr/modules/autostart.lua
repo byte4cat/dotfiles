@@ -46,7 +46,8 @@ hl.on("hyprland.start", function()
 	-- 外掛與自動化腳本
 	exec("hyprshade auto")
 	-- exec("hyprpm reload")
-	exec("byte4work-watch-dots")
+	-- Full path: ~/.local/bin/common is not on the session PATH.
+	exec(os.getenv("HOME") .. "/.local/bin/common/byte4work-watch-dots")
 
 	-- 特定 Workspace 預載應用
 	exec("quickshell --config $HOME/.config/quickshell/hyprland/")

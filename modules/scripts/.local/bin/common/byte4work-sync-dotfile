@@ -1,3 +1,5 @@
-#!/bin/zsh
+#!/usr/bin/env bash
+# Run bin/sync_dotfiles from anywhere.
+set -euo pipefail
 
-$DOTFILES_DIR/bin/sync_dotfiles
+exec "${DOTFILES_DIR:-$HOME/dotfiles}/bin/sync_dotfiles" "$@"
