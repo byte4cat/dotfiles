@@ -44,7 +44,9 @@ echo "PARENT_TREE: $PARENT_TREE" >>"$PICKER_LOG"
 TERMINALS="bash|zsh|fish|sh|foot|kitty|alacritty|ghostty|wezterm|gnome-terminal"
 
 # Logic: If any terminal or shell emulator is found in the parent process tree,
-if [[ "$PARENT_TREE" =~ ($TERMINALS) ]]; then
+# Match whole process names between pstree's "---" separators; a bare
+# substring match would take ssh or sshd for sh.
+if [[ "---$PARENT_TREE---" =~ ---($TERMINALS)--- ]]; then
 	echo "-> Matched terminal, running fzf" >>"$PICKER_LOG"
 	# Use fzf for TUI selection.
 	echo "$INPUT" | fzf --height=40% --reverse --prompt="Select: "
