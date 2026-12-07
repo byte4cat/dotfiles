@@ -1,5 +1,5 @@
 # --cookies /home/neil/.local/private/yt-dlp/www.youtube.com_cookies.txt
---cookies-from-browser chromium
+--cookies-from-browser firefox
 # 畫質與格式 (針對 1440p/1080p 優化)
 # -f "bestvideo[height<=1440]+bestaudio/best"
 # 優先選取 4K (2160p) 以下的最佳畫質
