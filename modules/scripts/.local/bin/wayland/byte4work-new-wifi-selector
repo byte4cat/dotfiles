@@ -8,6 +8,22 @@ source "$HOME/.local/lib/byte4work/menu.sh"
 
 readonly WIFI_ICON="$HOME/.local/share/byte4work/assets/wifi.png"
 
+# signal_bars <0-100>: four-step bar like ▂▄▆█ (one step per 20%), with _ for
+# missing steps
+signal_bars() {
+	local bars="" step
+	for step in 1 2 3 4; do
+		if (($1 >= step * 20)); then
+			bars+=${BAR_CHARS[step - 1]}
+		else
+			bars+="_"
+		fi
+	done
+	printf "%s" "$bars"
+}
+
+readonly BAR_CHARS=("▂" "▄" "▆" "█")
+
 main() {
 	# 1. 獲取並整理 Wi-Fi 網路列表 (訊號, 頻道, SSID)
 	# SSID goes last and escaping is off, so an SSID containing ":" stays
@@ -19,23 +35,24 @@ main() {
 	local raw
 	raw=$(nmcli -t -e no -f SIGNAL,CHAN,SSID device wifi list --rescan yes)
 
-	# 2. 格式化列表並標示頻率 (SSID [頻率] (訊號))
-	# The menu shows "SSID [band] (signal)", but the SSID itself may contain
-	# brackets, so keep a map from each menu line back to its SSID.
+	# 2. 格式化列表並標示頻率 (訊號 頻率 SSID)
+	# The menu shows "bars signal% band SSID". Fixed-width fields go first so
+	# CJK SSIDs (two columns per character) cannot break the alignment. Keep
+	# a map from each menu line back to its SSID.
 	local -A ssid_by_line=() seen=()
 	local lines=() signal chan ssid band line
 	while IFS=: read -r signal chan ssid; do
 		[[ -z "$ssid" ]] && continue # 略過隱藏網路
 		if ((chan > 14)); then
-			band="[5G]"
+			band="5G"
 		else
-			band="[2.4G]"
+			band="2.4G"
 		fi
 		# Several access points can share an SSID; keep the strongest, which
 		# comes first because the list is sorted by signal.
 		[[ -n "${seen[$ssid]+x}" ]] && continue
 		seen[$ssid]=1
-		line=$(printf "%-30s %s (%s)" "$ssid" "$band" "$signal")
+		line=$(printf "%s %3s%%  %-4s  %s" "$(signal_bars "$signal")" "$signal" "$band" "$ssid")
 		ssid_by_line[$line]=$ssid
 		lines+=("$line")
 	done < <(sort -t: -k1,1nr <<<"$raw")
