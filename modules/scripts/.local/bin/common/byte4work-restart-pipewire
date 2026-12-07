@@ -1,12 +1,9 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# Restart the user's audio stack and the desktop portal (screen sharing uses both).
+set -euo pipefail
 
-USER_NAME="neil"
-USER_HOME="/home/$USER_NAME"
-LOG_PATH="$HOME/.local/bin/logs/restart_pipewire.log"
+readonly LOG_PATH="$HOME/.local/bin/logs/restart_pipewire.log"
 
-echo "Restarting PipeWire... $(date)" >>"$LOG_PATH"
-USER_ID=$(id -u "$USER_NAME")
-
-# 用 sudo -u 指定 user 跑 user session 的 pipewire
-# restart pipewire, pipewire-pulse and xdg-desktop-portal
-sudo -u "$USER_NAME" XDG_RUNTIME_DIR="/run/user/$USER_ID" systemctl --user restart pipewire pipewire-pulse xdg-desktop-portal >>"$LOG_PATH" 2>&1
+mkdir -p "$(dirname "$LOG_PATH")"
+echo "restarting pipewire $(date)" >>"$LOG_PATH"
+systemctl --user restart pipewire pipewire-pulse wireplumber xdg-desktop-portal >>"$LOG_PATH" 2>&1

@@ -30,10 +30,7 @@ hl.bind(mainMod .. " + SHIFT + F", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen())
 hl.bind(mainMod .. " + D", hl.dsp.exec_cmd(myEnv.launcherCmd))
 hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
-hl.bind(
-	mainMod .. " + SHIFT + R",
-	hl.dsp.exec_cmd("pkill glint; pkill swayosd-server; byte4work-launch-waybar & swayosd-server & glint &")
-)
+hl.bind(mainMod .. " + SHIFT + R", hl.dsp.exec_cmd("byte4work-restart-daemon quickshell"))
 
 -- 視窗輪替與通知控制
 hl.bind(mainMod .. " + N", hl.dsp.window.cycle_next({}))

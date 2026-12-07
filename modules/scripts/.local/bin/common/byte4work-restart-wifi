@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Reconnect every Wi-Fi interface NetworkManager manages.
+set -euo pipefail
+
+# Give the driver time to settle before reconnecting.
+readonly RECONNECT_DELAY_SECS=2
+
+main() {
+	local devices=() device type
+	while IFS=: read -r device type; do
+		[[ "$type" == wifi ]] && devices+=("$device")
+	done < <(nmcli -t -f DEVICE,TYPE device)
+
+	if ((${#devices[@]} == 0)); then
+		echo "byte4work-restart-wifi: no wifi interface found" >&2
+		exit 1
+	fi
+
+	for device in "${devices[@]}"; do
+		nmcli device disconnect "$device"
+	done
+	sleep "$RECONNECT_DELAY_SECS"
+	for device in "${devices[@]}"; do
+		nmcli device connect "$device"
+	done
+}
+
+main "$@"

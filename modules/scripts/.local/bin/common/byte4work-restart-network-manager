@@ -1,8 +1,13 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# Turn NetworkManager networking off and on again. Unlike restarting the
+# service this needs no root: polkit allows it for the active local session.
+set -euo pipefail
 
-USER_NAME="neil"
-USER_HOME="/home/$USER_NAME"
-LOG_PATH="$HOME/.local/bin/logs/restart_nw.log"
+readonly LOG_PATH="$HOME/.local/bin/logs/restart_nw.log"
 
-echo "Restarting NetworkManager... $(date)" >>"$LOG_PATH"
-sudo systemctl restart NetworkManager
+mkdir -p "$(dirname "$LOG_PATH")"
+{
+	echo "restarting networkmanager networking $(date)"
+	nmcli networking off
+	nmcli networking on
+} >>"$LOG_PATH" 2>&1
