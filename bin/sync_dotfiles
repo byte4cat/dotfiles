@@ -92,7 +92,10 @@ prepare_host_files() {
 
 				info "  > Resolving priority: $base_name <- $(basename "$chosen_alt")"
 
-				cp -f "$chosen_alt" "$base_file"
+				# A relative symlink instead of a copy: edits made through the
+				# deployed path land in the tracked variant instead of being
+				# overwritten by the next sync.
+				ln -sfn "$(basename "$chosen_alt")" "$base_file"
 
 				# Ensure generated base file is ignored locally by Git
 				local rel_target="${base_file#$DOTFILES_DIR/}"

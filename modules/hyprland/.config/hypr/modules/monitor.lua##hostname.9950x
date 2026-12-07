@@ -7,7 +7,7 @@
 
 -- https://wiki.hypr.land/Configuring/Basics/Monitors/
 
--- 主螢幕：DP-1 (4K @ 60Hz, 坐標 0x0, 縮放 1.5, 開啟 VRR)
+-- 主螢幕：DP-1 (4K @ 60Hz, 坐標 0x0, 縮放 2, 開啟 VRR)
 hl.monitor({
 	output = "DP-1",
 	mode = "3840x2160@60",
