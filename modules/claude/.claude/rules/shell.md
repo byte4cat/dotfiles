@@ -40,6 +40,7 @@ paths:
 - 讀檔逐行用 `while IFS= read -r line; do ...; done < file`;檔名可能有空白時用 `find -print0` + `read -d ''` 或 `xargs -0`。
 - 不 parse `ls` 的輸出;用 glob 或 `find`。
 - 錯誤訊息印到 stderr(`>&2`),結束時給非零的 exit code。
+- 背景或桌面觸發的腳本,log 寫進 systemd journal(`logger -t <腳本名>`),不自己寫 log 檔;專案已有共用的 log 函式就用它。除錯用的詳細訊息只在 `DEBUG=1` 時記錄。
 - 超過幾十行、需要資料結構或複雜邏輯時,改用 Python 等語言寫。
 - 重複的步驟寫成函式;腳本主流程放在 `main "$@"` 裡,檔案最後才呼叫。
 
