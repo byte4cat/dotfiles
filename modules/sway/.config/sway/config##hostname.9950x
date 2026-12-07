@@ -212,14 +212,14 @@ bindsym $mainMod+e exec $file_manager
 bindsym $mainMod+m exec PATH=$my_path byte4work-walker-power-menu
 
 # 特殊工作區
-bindsym $mainMod+x exec PATH=$my_path byte4work-toggle-signal-workspace
+bindsym $mainMod+x exec PATH=$my_path byte4work-toggle-app-workspace sw_signal signal-desktop
 bindsym $mainMod+Shift+x move container to workspace "sw_signal"; workspace "sw_signal"
-bindsym $mainMod+s exec PATH=$my_path byte4work-toggle-vesktop-workspace
+bindsym $mainMod+s exec PATH=$my_path byte4work-toggle-app-workspace sw_vesktop vesktop
 bindsym $mainMod+Shift+s move container to workspace "sw_vesktop"; workspace "sw_vesktop"
 
 # Scratchpad
 bindsym $mainMod+a exec PATH=$my_path byte4work-toggle-scratch-term-workspace
-bindsym $mainMod+v exec PATH=$my_path byte4work-toggle-spotify-workspace
+bindsym $mainMod+v exec PATH=$my_path byte4work-toggle-app-workspace sw_spotify spotify-launcher
 
 # 啟動器與工具
 bindsym $mainMod+d exec $menu
