@@ -9,6 +9,12 @@ local function exec(cmd)
 	hl.exec_cmd(cmd)
 end
 
+-- `hyprctl reload` resets decoration:screen_shader, which drops the filter
+-- hyprshade applied. Apply the scheduled one again after every reload.
+hl.on("config.reloaded", function()
+	exec("hyprshade auto")
+end)
+
 hl.on("hyprland.start", function()
 	-- DBus/Systemd
 	exec(
