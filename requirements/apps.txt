@@ -119,6 +119,7 @@ feh
 clipmenu
 scrot
 xclip
+xdotool
 xss-lock
 xorg-server
 xorg-xinit

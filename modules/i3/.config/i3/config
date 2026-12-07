@@ -20,6 +20,7 @@ set $terminalFileManager ghostty -e yazi ~/Downloads
 set $babycam byte4work-babycam
 set $quickmenu ~/.local/bin/x11/byte4work-rofi-quick-menu
 set $powermenu byte4work-rofi-power-menu
+set $emojipicker byte4work-rofi-emoji
 
 ##################################
 ### 環境變數/多螢幕與 X11 設置 ###
@@ -95,6 +96,7 @@ bindsym $mod+f fullscreen toggle
 bindsym $mod+p layout toggle split       # 模擬 pseudo 效果
 bindsym $mod+n focus next                # 切換下一個視窗
 bindsym $mod+c exec $quickmenu
+bindsym $mod+Shift+e exec $emojipicker
 bindsym $mod+w exec byte4work-waypaper-selector
 bindsym $mod+Shift+b exec $babycam
 
