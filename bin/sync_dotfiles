@@ -201,9 +201,12 @@ cleanup_orphans() {
 stow_dotfiles() {
 	cleanup_orphans
 
+	# firefox / librewolf are linked by link_*_css; fail2ban belongs in /etc,
+	# not $HOME, and has to be copied there by hand.
 	local skip_pkgs=(
 		"firefox"
 		"librewolf"
+		"fail2ban"
 	)
 
 	# Packages whose files the system or apps may create as real files
@@ -258,7 +261,9 @@ stow_dotfiles() {
 			fi
 
 			info "  > Stowing: $pkg_name"
-			stow -d "$source" -t "$HOME" --restow --no-folding "$pkg_name"
+			# "name##variant" files are inputs for prepare_host_files, which copies
+			# the chosen one to "name"; only that copy belongs in $HOME.
+			stow -d "$source" -t "$HOME" --restow --no-folding --ignore='##.*' "$pkg_name"
 		done
 	done
 
