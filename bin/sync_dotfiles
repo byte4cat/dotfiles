@@ -34,8 +34,13 @@ prepare_host_files() {
 
 	info "🏠 Detected system: Hostname=[$current_host], OS=[$current_os]"
 
-	# Prompt user to verify the target hostname
-	if ! confirm "Is this the correct hostname for deployment?"; then
+	# DOTFILES_HOST overrides the detected hostname without asking. Otherwise
+	# ask only on a terminal: byte4work-watch-dots runs this with inotifywait
+	# output on stdin, which `read` would take as the answer and the hostname.
+	if [[ -n "${DOTFILES_HOST:-}" ]]; then
+		current_host="$DOTFILES_HOST"
+		info "🏠 Using DOTFILES_HOST: $current_host"
+	elif [[ -t 0 ]] && ! confirm "Is this the correct hostname for deployment?"; then
 		read -rp "Please enter the target hostname manually: " custom_host
 		if [ -z "$custom_host" ]; then
 			error "Hostname cannot be empty. Aborting deployment."
