@@ -189,6 +189,7 @@ remmina
 rime-double-pinyin
 rofi
 rofimoji
+ruff
 rustup
 samba
 sassc
@@ -196,6 +197,8 @@ satty
 scrcpy
 scrot
 sddm
+shellcheck
+shfmt
 showmethekey
 signal-desktop
 slurp
@@ -208,6 +211,7 @@ steam
 stow
 stress
 stress-ng
+stylua
 sudo
 sunshine
 swaync

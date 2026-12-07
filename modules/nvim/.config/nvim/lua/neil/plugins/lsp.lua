@@ -30,6 +30,13 @@ return {
 
 		vim.env.PATH = vim.fn.stdpath("data") .. "/mason/bin:" .. vim.env.PATH
 
+		-- Go tools come from `go install`; zsh adds GOPATH/bin to PATH, but nvim
+		-- started from a desktop launcher does not inherit it.
+		local go_bin = vim.env.HOME .. "/go/bin"
+		if not vim.env.PATH:find(go_bin, 1, true) then
+			vim.env.PATH = vim.env.PATH .. ":" .. go_bin
+		end
+
 		local mason_lspconfig = require("mason-lspconfig")
 		local mason_tool_installer = require("mason-tool-installer")
 		local keymap = require("neil.lsp-keybindings")
@@ -74,6 +81,7 @@ return {
 			rust_analyzer = true, -- rustup component add rust-analyzer
 			clangd = true, -- 與系統 clang 版本一致
 			qmlls = true, -- 與系統 Qt 版本一致
+			gopls = true, -- go install golang.org/x/tools/gopls@latest
 		}
 
 		local mason_servers = vim.tbl_filter(function(server)
@@ -81,16 +89,11 @@ return {
 		end, servers)
 
 		-- Formatters & Linters
+		-- CLI tools also used outside nvim come from the system instead:
+		--   pacman: stylua, shfmt, shellcheck (bashls diagnostics), ruff, clang-format (clang)
+		--   go install: goimports, gofumpt, golines, golangci-lint
 		local formatters_and_linters = {
-			"stylua",
-			"goimports",
-			"gofumpt",
-			"golines",
-			"golangci-lint",
 			"prettierd",
-			"clang-format",
-			"shfmt",
-			"shellcheck", -- used by bashls for diagnostics
 			"sql-formatter",
 		}
 
