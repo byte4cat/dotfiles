@@ -16,11 +16,11 @@ M.scripts.toggle_pin_float = function()
 	if win.pinned then
 		hl.dispatch(hl.dsp.window.pin())
 		if win.floating then
-			hl.dispatch(hl.dsp.window.togglefloating())
+			hl.dispatch(hl.dsp.window.float({ action = "toggle" }))
 		end
 	else
 		if not win.floating then
-			hl.dispatch(hl.dsp.window.togglefloating())
+			hl.dispatch(hl.dsp.window.float({ action = "toggle" }))
 		end
 		hl.dispatch(hl.dsp.window.pin())
 	end
