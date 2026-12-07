@@ -21,8 +21,6 @@ quickshell
 swaync
 swayosd
 rofi
-waybar
-dunst
 matugen
 awww
 libnotify
