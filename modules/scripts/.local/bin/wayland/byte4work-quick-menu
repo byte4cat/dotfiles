@@ -1,10 +1,10 @@
 #!/bin/bash
 # Quick system menu (dmenu mode). Backend via MENU_BACKEND=walker|wofi,
-# see byte4work-menu-lib. byte4work-walker-quick-menu / byte4work-wofi-quick-menu
+# see ~/.local/lib/byte4work/menu.sh. byte4work-walker-quick-menu / byte4work-wofi-quick-menu
 # are thin wrappers that set it.
 #
 # Layers:
-#   1. UI       : menu (byte4work-menu-lib) / notify / log_msg / require
+#   1. UI       : menu (lib/byte4work/menu.sh) / notify / log_info / require
 #   2. Actions  : action_* functions, one per feature (use return, never exit)
 #   3. Registry : ENTRIES ("Label|function"), shown in order and dispatched by main
 #
@@ -19,19 +19,16 @@ ASSETS_DIR="$HOME/.local/share/byte4work/assets"
 WALKER_ARGS=(--dmenu --width 644 --minheight 1 --maxheight 300)
 WOFI_ARGS=(--show dmenu --width 800 --height 400)
 
-# shellcheck source=byte4work-menu-lib
-source "$SCRIPTS_WAYLAND_DIR/byte4work-menu-lib"
+# shellcheck source=../../lib/byte4work/menu.sh
+source "$HOME/.local/lib/byte4work/menu.sh"
 
-LOG_PATH="$HOME/.local/bin/logs/${MENU_BACKEND}_quick_memu.log"
+LOG_TAG="byte4work-quick-menu-${MENU_BACKEND}"
+# shellcheck source=../../lib/byte4work/log.sh
+source "$HOME/.local/lib/byte4work/log.sh"
 
 # =========================================================
 # 1. UI layer
 # =========================================================
-
-log_msg() {
-	mkdir -p "$(dirname "$LOG_PATH")"
-	echo "$(date): $*" >>"$LOG_PATH"
-}
 
 notify() {
 	notify-send "$@"
@@ -40,7 +37,7 @@ notify() {
 # require <cmd>: return 1 (and tell the user) when a dependency is missing
 require() {
 	command -v "$1" >/dev/null 2>&1 && return 0
-	log_msg "Missing dependency: $1"
+	log_info "Missing dependency: $1"
 	notify -u critical "Missing dependency" "$1"
 	return 1
 }
@@ -52,7 +49,7 @@ require() {
 # ---------- Audio ----------
 
 select_audio_device() {
-	log_msg "Selected mode: $1"
+	log_info "Selected mode: $1"
 	local section prompt devices selected_line selected icon
 
 	case "$1" in
@@ -90,7 +87,7 @@ select_audio_device() {
 	[ -z "$selected_line" ] && return 0
 
 	selected=$(echo "$selected_line" | sed 's/^[★ ]*//' | cut -d'|' -f1 | awk '{print $1}')
-	log_msg "User selected device ID: $selected"
+	log_info "User selected device ID: $selected"
 
 	if [[ "$section" == "Sinks" ]]; then
 		icon="$ASSETS_DIR/speaker.png"
@@ -132,10 +129,10 @@ action_mic_mute() {
 		return 1
 	fi
 	if mic_is_muted; then
-		log_msg "Mic muted"
+		log_info "Mic muted"
 		notify -i "$ASSETS_DIR/mic.png" "🔇 Microphone muted"
 	else
-		log_msg "Mic unmuted"
+		log_info "Mic unmuted"
 		notify -i "$ASSETS_DIR/mic.png" "🎙️ Microphone unmuted"
 	fi
 }
@@ -169,7 +166,7 @@ action_bluetooth() {
 		;;
 	esac
 
-	log_msg "Bluetooth power $target"
+	log_info "Bluetooth power $target"
 	if bluetoothctl power "$target" >/dev/null 2>&1; then
 		notify "Bluetooth" "Powered ${target^^}"
 	else
@@ -202,7 +199,7 @@ action_screenshot() {
 	esac
 	[[ "$choice" == *Edit ]] && edit=edit
 
-	log_msg "Screenshot: $mode $edit"
+	log_info "Screenshot: $mode $edit"
 	# Let walker close and focus return to the previous window first.
 	sleep 0.3
 	"$SCRIPTS_WAYLAND_DIR/byte4work-wl-screenshot" "$mode" $edit
@@ -234,7 +231,7 @@ set_power_mode() {
 	local target=$1
 	local icon urgency msg err_msg
 
-	log_msg "Setting power profile to: $target"
+	log_info "Setting power profile to: $target"
 
 	case "$target" in
 	"performance")
@@ -257,7 +254,7 @@ set_power_mode() {
 	if err_msg=$(powerprofilesctl set "$target" 2>&1); then
 		notify -a "Power Manager" -u "$urgency" "$icon  Power Mode: ${target^^}" "$msg"
 	else
-		log_msg "Power Mode Error: $err_msg"
+		log_info "Power Mode Error: $err_msg"
 		notify -a "Power Manager" -u critical "❌ Switch Failed" "$err_msg"
 		return 1
 	fi
@@ -274,7 +271,7 @@ action_power_profile() {
 	if [ -n "$selected_mode" ]; then
 		set_power_mode "$selected_mode"
 	else
-		log_msg "Error: Could not parse mode from $selected_line"
+		log_info "Error: Could not parse mode from $selected_line"
 		notify -u critical "Parse Error" "Selected: $selected_line"
 		return 1
 	fi
@@ -315,10 +312,10 @@ format_vpn_options() {
 
 toggle_vpn() {
 	local vpn_name="$1"
-	log_msg "Toggling VPN: $vpn_name"
+	log_info "Toggling VPN: $vpn_name"
 
 	if nmcli -t -f NAME con show --active | grep -qxF "$vpn_name"; then
-		log_msg "VPN $vpn_name is active. Deactivating..."
+		log_info "VPN $vpn_name is active. Deactivating..."
 		notify "VPN: Disconnecting" "Deactivating $vpn_name..."
 		if nmcli con down "$vpn_name"; then
 			notify "VPN: Disconnected 📴" "$vpn_name is now disconnected."
@@ -327,7 +324,7 @@ toggle_vpn() {
 			return 1
 		fi
 	else
-		log_msg "VPN $vpn_name is inactive. Activating..."
+		log_info "VPN $vpn_name is inactive. Activating..."
 		notify "VPN: Connecting..." "Activating $vpn_name..."
 		if nmcli con up "$vpn_name" | grep -q "successfully activated"; then
 			notify "VPN: Connected 🔒" "$vpn_name successfully connected."
@@ -343,14 +340,14 @@ action_vpn() {
 	options=$(format_vpn_options)
 
 	if [ -z "$options" ]; then
-		log_msg "No VPN connections found."
+		log_info "No VPN connections found."
 		notify "VPN Error" "No configured VPN connections found."
 		return 0
 	fi
 
 	selected_line=$(printf "%s\n" "$options" | menu "Select VPN to toggle…")
 	if [ -z "$selected_line" ]; then
-		log_msg "VPN submenu cancelled."
+		log_info "VPN submenu cancelled."
 		return 0
 	fi
 
@@ -395,7 +392,7 @@ action_restart_wifi() {
 
 # restart_daemon <id> <label>: byte4work-restart-daemon notifies on failure itself
 restart_daemon() {
-	log_msg "Restarting $2"
+	log_info "Restarting $2"
 	"$SCRIPTS_WAYLAND_DIR/byte4work-restart-daemon" "$1" && notify "$2 Restarted" -t 2000
 }
 
@@ -444,16 +441,16 @@ main() {
 	for cmd in "$(menu_backend_cmd)" wpctl notify-send; do
 		command -v "$cmd" >/dev/null 2>&1 || {
 			echo "Missing $cmd" >&2
-			log_msg "Missing dependency: $cmd"
+			log_info "Missing dependency: $cmd"
 			exit 1
 		}
 	done
 
-	log_msg "Script started"
+	log_info "Script started"
 
 	selection=$(for entry in "${ENTRIES[@]}"; do printf "%s\n" "${entry%%|*}"; done | menu "Select item…")
 	[ -z "$selection" ] && exit 0
-	log_msg "User selected: $selection"
+	log_info "User selected: $selection"
 
 	for entry in "${ENTRIES[@]}"; do
 		if [[ "${entry%%|*}" == "$selection" ]]; then
@@ -462,7 +459,7 @@ main() {
 		fi
 	done
 
-	log_msg "Unknown option selected: $selection"
+	log_info "Unknown option selected: $selection"
 	notify "Unknown Selection" "The selected option '$selection' is not yet implemented."
 }
 

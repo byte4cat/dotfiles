@@ -3,11 +3,11 @@
 # service this needs no root: polkit allows it for the active local session.
 set -euo pipefail
 
-readonly LOG_PATH="$HOME/.local/bin/logs/restart_nw.log"
+# shellcheck source=../../lib/byte4work/log.sh
+source "$HOME/.local/lib/byte4work/log.sh"
 
-mkdir -p "$(dirname "$LOG_PATH")"
-{
-	echo "restarting networkmanager networking $(date)"
-	nmcli networking off
-	nmcli networking on
-} >>"$LOG_PATH" 2>&1
+log_info "restarting networkmanager networking"
+if ! output=$({ nmcli networking off && nmcli networking on; } 2>&1); then
+	log_error "failed to restart networkmanager networking: $output"
+	exit 1
+fi

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Power menu (dmenu mode). Backend via MENU_BACKEND=walker|wofi,
-# see byte4work-menu-lib. byte4work-walker-power-menu / byte4work-wofi-power-menu
+# see ~/.local/lib/byte4work/menu.sh. byte4work-walker-power-menu / byte4work-wofi-power-menu
 # are thin wrappers that set it.
 
 WALKER_ARGS=(--dmenu --width 644 --minheight 1 --maxheight 300)
 WOFI_ARGS=(--show dmenu --width 600 --height 350)
 
-# shellcheck source=byte4work-menu-lib
-source "$HOME/.local/bin/wayland/byte4work-menu-lib"
+# shellcheck source=../../lib/byte4work/menu.sh
+source "$HOME/.local/lib/byte4work/menu.sh"
 
 OPTIONS=(
 	"🟢 Logout"

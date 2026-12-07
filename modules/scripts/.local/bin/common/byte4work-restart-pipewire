@@ -2,8 +2,11 @@
 # Restart the user's audio stack and the desktop portal (screen sharing uses both).
 set -euo pipefail
 
-readonly LOG_PATH="$HOME/.local/bin/logs/restart_pipewire.log"
+# shellcheck source=../../lib/byte4work/log.sh
+source "$HOME/.local/lib/byte4work/log.sh"
 
-mkdir -p "$(dirname "$LOG_PATH")"
-echo "restarting pipewire $(date)" >>"$LOG_PATH"
-systemctl --user restart pipewire pipewire-pulse wireplumber xdg-desktop-portal >>"$LOG_PATH" 2>&1
+log_info "restarting pipewire"
+if ! output=$(systemctl --user restart pipewire pipewire-pulse wireplumber xdg-desktop-portal 2>&1); then
+	log_error "failed to restart pipewire: $output"
+	exit 1
+fi

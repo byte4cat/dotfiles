@@ -2,9 +2,6 @@
 
 set -e
 
-SCRIPTS_DIR="$HOME/.local/bin/x11"
-LOG_PATH="$SCRIPTS_DIR/logs/rofi_quick_memu.log"
-
 OPTIONS=(
 	"Audio Output"
 	"Audio Input"
@@ -17,29 +14,27 @@ OPTIONS=(
 )
 # ----------------
 
-logger() {
-	mkdir -p "$(dirname "$LOG_PATH")"
-	echo "$(date '+%Y-%m-%d %H:%M:%S'): $*" >>"$LOG_PATH"
-}
+# shellcheck source=../../lib/byte4work/log.sh
+source "$HOME/.local/lib/byte4work/log.sh"
 
 for cmd in wpctl rofi; do
 	command -v "$cmd" >/dev/null 2>&1 || {
 		echo "Missing dependency: $cmd"
-		logger "Missing dependency: $cmd"
+		log_info "Missing dependency: $cmd"
 		notify-send "Missing dependency: $cmd"
 		exit 1
 	}
 done
 
 select_audio_device() {
-	logger "Selected mode: $1"
+	log_info "Selected mode: $1"
 	local section prompt devices selected_line selected
 	if [[ "$1" == "Audio Output" ]]; then
-		logger "Setting section to Sinks"
+		log_info "Setting section to Sinks"
 		section="Sinks"
 		prompt="Select Audio Output Device (Sink)"
 	elif [[ "$1" == "Audio Input" ]]; then
-		logger "Setting section to Sources"
+		log_info "Setting section to Sources"
 		section="Sources"
 		prompt="Select Audio Input Device (Source)"
 	else
@@ -76,23 +71,23 @@ select_audio_device() {
 
 	selected=$(echo "$selected_line" | sed 's/^[★ ]*//' | cut -d'|' -f1 | awk '{print $1}')
 
-	logger "User selected device ID: $selected"
+	log_info "User selected device ID: $selected"
 
 	wpctl set-default "$selected"
 	notify-send "Audio device switched" "$1 set to: $(echo "$selected_line" | cut -d'|' -f2- | xargs)"
 }
 
 main() {
-	logger "Script started (Rofi/i3 version)"
+	log_info "Script started (Rofi/i3 version)"
 
 	selection=$(printf "%s\n" "${OPTIONS[@]}" | rofi -dmenu -lines "$((${#OPTIONS[@]} + 1))" -p "Quick Menu")
 	[ -z "$selection" ] && exit 0
 
-	logger "User selected: $selection"
+	log_info "User selected: $selection"
 
 	case "$selection" in
 	"Audio Output" | "Audio Input")
-		logger "Proceeding to select $selection device"
+		log_info "Proceeding to select $selection device"
 		select_audio_device "$selection"
 		exit 0
 		;;
@@ -104,25 +99,25 @@ main() {
 		fi
 		;;
 	"Restart PipeWire")
-		logger "Restarting PipeWire"
+		log_info "Restarting PipeWire"
 		notify-send "Restarting PipeWire"
 		"$HOME/.local/bin/common/byte4work-restart-pipewire"
 		exit 0
 		;;
 	"Restart NetworkManager")
-		logger "Restarting NetworkManager"
+		log_info "Restarting NetworkManager"
 		notify-send "Restarting NetworkManager"
 		"$HOME/.local/bin/common/byte4work-restart-network-manager"
 		exit 0
 		;;
 	"Restart Wifi")
-		logger "Restarting Wifi"
+		log_info "Restarting Wifi"
 		notify-send "Restarting Wifi"
 		"$HOME/.local/bin/common/byte4work-restart-wifi"
 		exit 0
 		;;
 	"System suspend")
-		logger "Suspending system using systemctl"
+		log_info "Suspending system using systemctl"
 		notify-send "Suspending System" "System will enter sleep mode now."
 		systemctl suspend
 		exit 0
@@ -132,7 +127,7 @@ main() {
 		exit 0
 		;;
 	*)
-		logger "Unknown option selected: $selection"
+		log_info "Unknown option selected: $selection"
 		notify-send "Unknown Selection" "The selected option '$selection' is not yet implemented."
 		exit 0
 		;;

@@ -4,23 +4,18 @@
 # SCREENSHOT_DIR is only exported by the Hyprland session; default to the
 # same folder byte4work-wl-screenshot uses.
 SAVE_DIR="${SCREENSHOT_DIR:-$HOME/Pictures/Screenshots}"
-LOG_DIR="$HOME/.local/bin/logs"
-LOG_FILE="$LOG_DIR/screenshot.log"
 TIMESTAMP=$(date +%Y%m%d-%H%M%S)
 # ---
 
 # --- Log Function ---
-log_message() {
-    local message="$1"
-    mkdir -p "$LOG_DIR"
-    echo "$(date '+%Y-%m-%d %H:%M:%S') [INFO] $message" >>"$LOG_FILE"
-}
+# shellcheck source=../../lib/byte4work/log.sh
+source "$HOME/.local/lib/byte4work/log.sh"
 
 # --- Check ---
 # check scrot and xclip are installed
 command -v scrot >/dev/null 2>&1 || {
     echo "Error: scrot not found."
-    log_message "ERROR: scrot not found, exiting."
+    log_error "scrot not found, exiting."
     exit 1
 }
 command -v notify-send >/dev/null 2>&1 || { echo "Warning: notify-send not found."; }
@@ -43,7 +38,7 @@ take_screenshot() {
         # 複製到剪貼簿模式
         if ! command -v xclip >/dev/null 2>&1; then
             notify-send "$SUMMARY" "Error: xclip not found for copy action."
-            log_message "ERROR: xclip not found for copy action."
+            log_error "xclip not found for copy action."
             return 1
         fi
 
@@ -80,7 +75,7 @@ take_screenshot() {
     fi
 
     # 記錄日誌
-    log_message "$log_msg"
+    log_info "$log_msg"
     return "$success"
 }
 
@@ -105,7 +100,7 @@ save-full)
     take_screenshot "" "save" "full"
     ;;
 *)
-    log_message "ERROR: Invalid argument provided: $MODE"
+    log_error "Invalid argument provided: $MODE"
     echo "Usage: $0 {region|window|full|save-region|save-window|save-full}"
     exit 1
     ;;

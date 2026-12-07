@@ -16,29 +16,29 @@
 # Ensure essential directories are in the PATH
 PATH=/usr/bin:/usr/local/bin:$HOME/.local/bin
 
-# picker log
-PICKER_LOG="$HOME/.local/bin/logs/picker_debug.log"
-mkdir -p "$(dirname "$PICKER_LOG")"
+# Trace messages are recorded only with DEBUG=1.
+# shellcheck source=../../lib/byte4work/log.sh
+source "$HOME/.local/lib/byte4work/log.sh"
 
-echo "=== [$(date)] Picker invoked ===" >>"$PICKER_LOG"
+log_debug "=== [$(date)] Picker invoked ==="
 
 # Capture input from stdin
 INPUT=$(cat)
-echo "INPUT received:" >>"$PICKER_LOG"
-echo "$INPUT" >>"$PICKER_LOG"
+log_debug "INPUT received:"
+log_debug "$INPUT"
 
 # Default menu (can be overridden by environment variable)
 MENU="${MENU:-wofi}"
-echo "MENU is set to: $MENU" >>"$PICKER_LOG"
+log_debug "MENU is set to: $MENU"
 
 if [ -z "$INPUT" ]; then
-	echo "Error: INPUT is empty, exiting." >>"$PICKER_LOG"
+	log_debug "Error: INPUT is empty, exiting."
 	exit 1
 fi
 
 # Get the process tree of the current script instance to determine the caller
 PARENT_TREE=$(pstree -s $$)
-echo "PARENT_TREE: $PARENT_TREE" >>"$PICKER_LOG"
+log_debug "PARENT_TREE: $PARENT_TREE"
 
 # List of known terminal emulators and shells
 TERMINALS="bash|zsh|fish|sh|foot|kitty|alacritty|ghostty|wezterm|gnome-terminal"
@@ -47,18 +47,18 @@ TERMINALS="bash|zsh|fish|sh|foot|kitty|alacritty|ghostty|wezterm|gnome-terminal"
 # Match whole process names between pstree's "---" separators; a bare
 # substring match would take ssh or sshd for sh.
 if [[ "---$PARENT_TREE---" =~ ---($TERMINALS)--- ]]; then
-	echo "-> Matched terminal, running fzf" >>"$PICKER_LOG"
+	log_debug "-> Matched terminal, running fzf"
 	# Use fzf for TUI selection.
 	echo "$INPUT" | fzf --height=40% --reverse --prompt="Select: "
 else
-	echo "-> No terminal matched, falling back to GUI mode ($MENU)" >>"$PICKER_LOG"
+	log_debug "-> No terminal matched, falling back to GUI mode ($MENU)"
 	# Default to GUI mode using wofi or walker for Hyprland/Wayland environments.
 	if [ "$MENU" = "wofi" ]; then
-		echo "Executing wofi..." >>"$PICKER_LOG"
-		echo "$INPUT" | wofi --dmenu --allow-markup --width=400 --lines=5 2>>"$PICKER_LOG"
+		log_debug "Executing wofi..."
+		echo "$INPUT" | wofi --dmenu --allow-markup --width=400 --lines=5
 	else
-		echo "Executing walker..." >>"$PICKER_LOG"
-		echo "$INPUT" | walker --dmenu --nohints --width=400 --minheight=2 2>>"$PICKER_LOG"
+		log_debug "Executing walker..."
+		echo "$INPUT" | walker --dmenu --nohints --width=400 --minheight=2
 	fi
 fi
-echo "=== Picker finished ===" >>"$PICKER_LOG"
+log_debug "=== Picker finished ==="
