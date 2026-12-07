@@ -264,10 +264,12 @@ local function swayosd_exec(action_arg)
 	return target_cmd
 end
 
-local vol_up_cmd = "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+; " .. swayosd_exec("--output-volume raise")
-local vol_down_cmd = "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-; " .. swayosd_exec("--output-volume lower")
+-- swayosd both changes the value and shows the OSD; running wpctl or
+-- brightnessctl as well would apply every step twice.
+local vol_up_cmd = swayosd_exec("--output-volume +5")
+local vol_down_cmd = swayosd_exec("--output-volume -5")
 local vol_mute_cmd = swayosd_exec("--output-volume mute-toggle")
-local mic_mute_cmd = "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle; " .. swayosd_exec("--input-volume mute-toggle")
+local mic_mute_cmd = swayosd_exec("--input-volume mute-toggle")
 
 -- 筆電/標準多媒體鍵
 hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd(vol_up_cmd), { locked = true, repeating = true })
@@ -281,8 +283,8 @@ hl.bind(mainMod .. " + bracketleft", hl.dsp.exec_cmd(vol_down_cmd), { locked = t
 hl.bind(mainMod .. " + backslash", hl.dsp.exec_cmd(vol_mute_cmd), { locked = true, repeating = true })
 
 -- 亮度控制
-local br_up_cmd = "brightnessctl -e4 -n2 set 5%+; " .. swayosd_exec("--brightness up")
-local br_down_cmd = "brightnessctl -e4 -n2 set 5%-; " .. swayosd_exec("--brightness down")
+local br_up_cmd = swayosd_exec("--brightness +5")
+local br_down_cmd = swayosd_exec("--brightness -5")
 
 hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd(br_up_cmd), { locked = true, repeating = true })
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(br_down_cmd), { locked = true, repeating = true })

@@ -197,21 +197,21 @@ bindsym $mainMod+Shift+9 move container to workspace number 9
 bindsym $mainMod+Shift+0 move container to workspace number 10
 
 # --- 聲音與媒體 (SwayOSD) ---
-bindsym --release XF86AudioRaiseVolume exec "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+ && swayosd-client --output-volume raise --monitor $PRIMARY_MONITOR"
-bindsym --release XF86AudioLowerVolume exec "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- && swayosd-client --output-volume lower --monitor $PRIMARY_MONITOR"
+bindsym --release XF86AudioRaiseVolume exec "swayosd-client --output-volume +5 --monitor $PRIMARY_MONITOR"
+bindsym --release XF86AudioLowerVolume exec "swayosd-client --output-volume -5 --monitor $PRIMARY_MONITOR"
 bindsym --release XF86AudioMute exec "swayosd-client --output-volume mute-toggle --monitor $PRIMARY_MONITOR"
-bindsym --release XF86AudioMicMute exec "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle && swayosd-client --input-volume mute-toggle --monitor $PRIMARY_MONITOR"
+bindsym --release XF86AudioMicMute exec "swayosd-client --input-volume mute-toggle --monitor $PRIMARY_MONITOR"
 
 # --- 聲音控制 (Mod + [ / ]) ---
-bindsym $mainMod+bracketright exec "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+ && swayosd-client --output-volume raise --monitor $PRIMARY_MONITOR"
-bindsym $mainMod+bracketleft exec "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- && swayosd-client --output-volume lower --monitor $PRIMARY_MONITOR"
+bindsym $mainMod+bracketright exec "swayosd-client --output-volume +5 --monitor $PRIMARY_MONITOR"
+bindsym $mainMod+bracketleft exec "swayosd-client --output-volume -5 --monitor $PRIMARY_MONITOR"
 bindsym $mainMod+backslash exec "swayosd-client --output-volume mute-toggle --monitor $PRIMARY_MONITOR"
 # Mute 麥克風
-bindsym $mainMod+Shift+backslash exec "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle && swayosd-client --input-volume mute-toggle --monitor $PRIMARY_MONITOR"
+bindsym $mainMod+Shift+backslash exec "swayosd-client --input-volume mute-toggle --monitor $PRIMARY_MONITOR"
 
 # --- 亮度 ---
-bindsym XF86MonBrightnessUp exec "brightnessctl set 5%+ && swayosd-client --brightness raise"
-bindsym XF86MonBrightnessDown exec "brightnessctl set 5%- && swayosd-client --brightness lower"
+bindsym XF86MonBrightnessUp exec "swayosd-client --brightness +5"
+bindsym XF86MonBrightnessDown exec "swayosd-client --brightness -5"
 
 bindsym $mainMod+Return exec $terminal
 bindsym $mainMod+q kill
