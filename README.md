@@ -9,10 +9,10 @@ This repository contains my personal configuration files (dotfiles) and a powerf
 
 ## Features
 
-- **Modular Automation**: Tasks are separated into specialized scripts (`install_arch_pkgs`, `sync_dotfiles`, `sync_pkgs`) and orchestrated by a single master script (`install`).
+- **Modular Automation**: Tasks are separated into specialized scripts (`install_arch_default_pkgs`, `sync_dotfiles`, `post_sync_setup`, `sync_pkgs`) and orchestrated by a single master script (`install`).
 - **Clean Symlinking**: Uses `stow` to manage symbolic links cleanly from the `stow/` directory, keeping the home directory tidy.
-- **Declarative Package Management**: Package lists (`pacman_list.txt`, `aur_list.txt`) are managed externally in the `requirements/` directory.
-- **Package Syncing**: A dedicated script (`sync_pkgs`) allows you to automatically update your requirements lists from the current installed system.
+- **Declarative Package Management**: Package lists are managed externally in the `requirements/` directory.
+- **Package Syncing**: A dedicated script (`sync_pkgs`) compares the lists with the installed system and prints what is missing on either side.
 - **Arch Linux Focus**: Optimized for Arch Linux and the `yay` AUR helper.
 - **Self-Contained**: The repository structure follows a standard `bin/`, `lib/`, `requirements/` layout for high maintainability.
 
@@ -60,10 +60,12 @@ After the script finishes, a few manual steps might be required:
 
 The lists of packages to install are managed in separate files for simplicity:
 
-- `requirements/pacman_list.txt`: Core packages installed via `pacman`.
-- `requirements/aur_list.txt`: AUR packages installed via `yay`.
+- `requirements/base.txt`, `dev.txt`, `desktop.txt`: required packages installed via `pacman`.
+- `requirements/aur.txt`: required AUR packages installed via `yay`.
+- `requirements/go.txt`: Go tools installed via `go install`.
+- `requirements/apps.txt`, `aur-apps.txt`: optional apps; the installer asks before installing them.
 
-To add or remove packages, simply edit these two text files.
+To add or remove packages, edit these files. Run `./bin/sync_pkgs` to see installed packages that no list mentions.
 
 ### Deployments
 
