@@ -29,7 +29,6 @@ __pycache__/
 .venv
 
 # custom
-leetcode-cli
 **/tmp
 hide/
 
