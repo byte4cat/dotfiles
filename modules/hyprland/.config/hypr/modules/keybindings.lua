@@ -8,10 +8,6 @@ local helper = require("modules.helper")
 local mainMod = (myEnv and myEnv.mainMod) or "SUPER"
 local secMod = (myEnv and myEnv.secMod) or "ALT"
 
-local function sh_exec(cmd)
-	return hl.dsp.exec_cmd("sh -c '" .. cmd .. "'")
-end
-
 -- ===================
 -- 應用程式與視窗操作
 -- ===================
