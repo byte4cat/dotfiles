@@ -26,6 +26,8 @@ p.terminalFileManager = p.terminal .. " -e yazi ~/Downloads"
 p.music = "spotify-launcher"
 -- Agent 總覽(SUPER+O,只在左側直立螢幕)
 p.herdr = p.terminal .. " -e herdr"
+-- Super+A scratchpad: always attach the same tmux session (autostart and on_created_empty share it)
+p.scratchpad = p.terminal .. ' -e bash -c "tmux new-session -A -s scratchpad; exec bash"'
 
 local LauncherMenuEntry = {
 	Wofi = "byte4work-wofi-entry",

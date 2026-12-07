@@ -48,11 +48,7 @@ hl.on("hyprland.start", function()
 	exec("sleep 3")
 	exec("quickshell --config $HOME/.config/quickshell/hyprland/")
 	-- 終端機與 tmux
-	exec(
-		"[workspace special:scratchpad-term] "
-			.. myEnv.terminal
-			.. ' -e bash -c "tmux new-session -A -s scratchpad; exec bash"'
-	)
+	exec("[workspace special:scratchpad-term] " .. myEnv.scratchpad)
 
 	-- Agent 總覽(Herdr)與右側 tmux 同步
 	exec("[workspace special:temp-o silent] " .. myEnv.herdr)

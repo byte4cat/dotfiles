@@ -124,7 +124,7 @@ hl.workspace_rule({ workspace = "10", monitor = myEnv.secondaryMonitor })
 -- 動態創建 Special Workspaces 的空白預設
 hl.workspace_rule({
 	workspace = "special:scratchpad-term",
-	on_created_empty = myEnv.terminal .. " -e zsh",
+	on_created_empty = myEnv.scratchpad,
 })
 hl.workspace_rule({ workspace = "special:music", on_created_empty = "[float] " .. myEnv.music })
 hl.workspace_rule({ workspace = "special:temp-s" })
