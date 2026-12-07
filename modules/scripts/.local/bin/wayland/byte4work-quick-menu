@@ -175,6 +175,81 @@ action_bluetooth() {
 	fi
 }
 
+# Connect or disconnect a paired device. Pairing a new device needs PIN
+# prompts, so that is left to bluetui (action_bluetooth_manager).
+action_bluetooth_devices() {
+	require bluetoothctl || return 1
+
+	case "$(bluetooth_state)" in
+	none)
+		notify -u critical "Bluetooth" "No Bluetooth controller found"
+		return 1
+		;;
+	off)
+		bluetoothctl power on >/dev/null 2>&1 || {
+			notify -u critical "Bluetooth" "Failed to power on (check rfkill)"
+			return 1
+		}
+		;;
+	esac
+
+	# "Device <MAC> <name>" lines; the name may contain spaces.
+	local -A mac_by_line=() name_by_mac=() connected=()
+	local lines=() _ mac name line
+	while read -r _ mac _; do
+		connected[$mac]=1
+	done < <(bluetoothctl devices Connected)
+	while read -r _ mac name; do
+		[[ -n "$mac" ]] || continue
+		if [[ -n "${connected[$mac]+x}" ]]; then
+			line="● $name (connected)"
+		else
+			line="○ $name"
+		fi
+		mac_by_line[$line]=$mac
+		name_by_mac[$mac]=$name
+		lines+=("$line")
+	done < <(bluetoothctl devices Paired)
+
+	if ((${#lines[@]} == 0)); then
+		notify "Bluetooth" "No paired devices; pair one with Bluetooth Manager…"
+		return 0
+	fi
+
+	local chosen
+	chosen=$(printf "%s\n" "${lines[@]}" | menu "Bluetooth Devices") || return 0
+	[[ -n "$chosen" ]] || return 0
+	mac=${mac_by_line[$chosen]:-}
+	[[ -n "$mac" ]] || return 1
+
+	local verb=connect
+	[[ -n "${connected[$mac]+x}" ]] && verb=disconnect
+	name=${name_by_mac[$mac]}
+	log_info "bluetooth $verb $mac"
+	notify "Bluetooth" "${verb^}ing $name…" -t 2000
+	if bluetoothctl "$verb" "$mac" >/dev/null 2>&1; then
+		notify "Bluetooth" "${verb^}ed $name"
+	else
+		notify -u critical "Bluetooth" "Failed to $verb $name"
+		return 1
+	fi
+}
+
+action_bluetooth_manager() {
+	require bluetui || return 1
+	setsid -f ghostty --title=bluetui -e bluetui >/dev/null 2>&1
+}
+
+# ---------- Wi-Fi ----------
+
+action_wifi_saved() {
+	MENU_BACKEND="$MENU_BACKEND" "$SCRIPTS_WAYLAND_DIR/byte4work-wifi-selector"
+}
+
+action_wifi_scan() {
+	MENU_BACKEND="$MENU_BACKEND" "$SCRIPTS_WAYLAND_DIR/byte4work-new-wifi-selector"
+}
+
 # ---------- Screenshot ----------
 
 SCREENSHOT_OPTIONS=(
@@ -419,7 +494,11 @@ ENTRIES=(
 	"Audio Output|action_audio_output"
 	"Audio Input|action_audio_input"
 	"Toggle Mic Mute|action_mic_mute"
+	"Wi-Fi: Saved Networks…|action_wifi_saved"
+	"Wi-Fi: Scan & Connect…|action_wifi_scan"
 	"Toggle Bluetooth|action_bluetooth"
+	"Bluetooth Devices…|action_bluetooth_devices"
+	"Bluetooth Manager (pair)…|action_bluetooth_manager"
 	"Screenshot|action_screenshot"
 	"Power Profile|action_power_profile"
 	"Toggle Sleep|action_toggle_sleep"

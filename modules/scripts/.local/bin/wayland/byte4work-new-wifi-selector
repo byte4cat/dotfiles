@@ -3,14 +3,21 @@
 # 腳本名稱: ~/.config/rofi/wifi/wifinew.sh (掃描/連線新網路)
 set -euo pipefail
 
+# shellcheck source=../../lib/byte4work/menu.sh
+source "$HOME/.local/lib/byte4work/menu.sh"
+
 readonly WIFI_ICON="$HOME/.local/share/byte4work/assets/wifi.png"
 
 main() {
 	# 1. 獲取並整理 Wi-Fi 網路列表 (訊號, 頻道, SSID)
 	# SSID goes last and escaping is off, so an SSID containing ":" stays
 	# whole in the last field. nmcli -t prints no header line.
+	# A fresh scan takes a few seconds; show that something is happening.
+	# -p prints the notification id so the result below replaces it.
+	local notify_id
+	notify_id=$(notify-send -p -t 0 -i "$WIFI_ICON" "📡 Scanning for Wi-Fi networks…")
 	local raw
-	raw=$(nmcli -t -e no -f SIGNAL,CHAN,SSID device wifi list)
+	raw=$(nmcli -t -e no -f SIGNAL,CHAN,SSID device wifi list --rescan yes)
 
 	# 2. 格式化列表並標示頻率 (SSID [頻率] (訊號))
 	# The menu shows "SSID [band] (signal)", but the SSID itself may contain
@@ -35,13 +42,14 @@ main() {
 
 	# 檢查列表是否為空
 	if ((${#lines[@]} == 0)); then
-		notify-send -i "$WIFI_ICON" "🚫 No WiFi Networks Found"
+		notify-send -r "$notify_id" -i "$WIFI_ICON" "🚫 No WiFi Networks Found"
 		exit 1
 	fi
+	notify-send -r "$notify_id" -t 2000 -i "$WIFI_ICON" "📡 Found ${#lines[@]} networks"
 
-	# 3. 使用 Walker 顯示選單
+	# 3. 使用 Walker 顯示選單 (menu: walker or wofi, see menu.sh)
 	local chosen
-	chosen=$(printf "%s\n" "${lines[@]}" | walker --dmenu -p "Scan & Connect") || exit 0
+	chosen=$(printf "%s\n" "${lines[@]}" | menu "Scan & Connect") || exit 0
 
 	# 4. 提取選中的 SSID
 	[[ -z "$chosen" ]] && exit 0
