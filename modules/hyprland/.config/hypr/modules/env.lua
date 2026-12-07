@@ -72,7 +72,7 @@ local menuKey = p.menu:gsub("^%l", string.upper)
 p.launcherCmd = get_menu_cmd(LauncherMenuEntry, menuKey, "byte4work-walker-entry", "Launcher")
 p.quickMenuCmd = get_menu_cmd(QuickMenuEntry, menuKey, "byte4work-walker-quick-menu", "Quick Menu")
 p.powerMenuCmd = get_menu_cmd(PowerMenuEntry, menuKey, "byte4work-walker-power-menu", "Power Menu")
-p.emojiPickerCmd = get_menu_cmd(EmojiPickerEntry, menuKey, "byte4work-walker-symbols", "Emoji Picker")
+p.emojiPickerCmd = get_menu_cmd(EmojiPickerEntry, menuKey, "byte4work-walker-emojipicker", "Emoji Picker")
 p.clipboardCmd = get_menu_cmd(ClipboardEntry, menuKey, "byte4work-walker-clipboard", "Clipboard")
 
 hl.env("PRIMARY_MONITOR", p.primaryMonitor)

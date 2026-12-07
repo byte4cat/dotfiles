@@ -43,11 +43,11 @@
                 "actions": [
                     {
                         "label": "Whole screen",
-                        "command": "sh -c 'swaync-client -cp; sleep 1; grimblast copysave output \"/tmp/screenshot.png\"; swappy -f \"/tmp/screenshot.png\"'"
+                        "command": "sh -c 'swaync-client -cp; sleep 1; byte4work-wl-screenshot full edit'"
                     },
                     {
                         "label": "Whole window / Select region",
-                        "command": "sh -c 'swaync-client -cp; grimblast copysave area \"/tmp/screenshot.png\"; swappy -f \"/tmp/screenshot.png\"'"
+                        "command": "sh -c 'swaync-client -cp; byte4work-wl-screenshot region edit'"
                     }
                 ]
             },

@@ -21,7 +21,7 @@ hl.window_rule({
 -- 通訊軟體 強制完全不透明
 hl.window_rule({
 	name = "msg-transparent",
-	match = { class = "^(vesktop|Signal)$" },
+	match = { class = "^(vesktop|signal)$" },
 	opacity = "1.0 override 1.0 override 1.0 override",
 })
 

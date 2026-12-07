@@ -101,6 +101,3 @@ hl.config({
 	},
 })
 
--- Layer rules
-hl.layer_rule({ name = "blur", match = "namespace:lockscreen" })
-hl.layer_rule({ name = "ignorealpha 0.7", match = "namespace:lockscreen" })
