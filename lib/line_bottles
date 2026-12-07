@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # ==============================================================================
 # Shared helpers for the LINE-on-Bottles scripts
 # (bin/install_line_bottles, byte4work-line-launch). Source after lib/common.

@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Usage: byte4work-wl-screenshot <full|window|region> [edit]
 #   full   : focused monitor (no input grab, safe for dropdown menus)
 #   window : currently focused window (no input grab)

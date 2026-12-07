@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # The master script to run full system setup, including package sync, installation, and dotfile deployment.
 

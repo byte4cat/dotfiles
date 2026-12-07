@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # ==============================================================================
 # Launch LINE (Bottles) safely. Used as Exec= in line.desktop.

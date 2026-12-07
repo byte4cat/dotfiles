@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # ==============================================================================
 # Ubuntu/Debian Environment Setup Script for Sway Minimum Requirements

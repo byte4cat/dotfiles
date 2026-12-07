@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # shellcheck source=../../lib/byte4work/log.sh
 source "$HOME/.local/lib/byte4work/log.sh"

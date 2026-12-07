@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # 強制指定一個完全沒有 Adwaita 資源依賴的環境
 export GTK_THEME=Adwaita

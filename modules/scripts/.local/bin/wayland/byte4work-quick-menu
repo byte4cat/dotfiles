@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Quick system menu (dmenu mode). Backend via MENU_BACKEND=walker|wofi,
 # see ~/.local/lib/byte4work/menu.sh. byte4work-walker-quick-menu / byte4work-wofi-quick-menu
 # are thin wrappers that set it.

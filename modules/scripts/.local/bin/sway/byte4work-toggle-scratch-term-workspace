@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # 與 player 一致的環境隔離
 export GTK_THEME=Adwaita

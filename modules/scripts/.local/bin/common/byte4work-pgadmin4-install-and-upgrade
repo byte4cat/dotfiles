@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 VENV_DIR="$HOME/.local/share/pgadmin4-venv"
 
 echo "[INFO] Checking virtual environment..."

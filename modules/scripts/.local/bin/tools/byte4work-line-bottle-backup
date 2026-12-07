@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # ==============================================================================
 # Back up / restore the LINE bottle (a known-good snapshot to fall back on when

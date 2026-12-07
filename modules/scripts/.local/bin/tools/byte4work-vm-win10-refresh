@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 V="virsh -c qemu:///system"
 VM=win10
 SNAP=clean

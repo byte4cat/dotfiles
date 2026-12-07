@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 STATE_FILE="$HOME/.local/state/waypaper/default.toml"
 mkdir -p "$(dirname "$STATE_FILE")"
