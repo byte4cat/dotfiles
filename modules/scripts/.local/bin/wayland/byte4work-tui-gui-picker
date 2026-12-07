@@ -1,17 +1,7 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
-# ==============================================================================
-# CRITICAL NOTE ON SHEBANG BEHAVIOR:
-# ------------------------------------------------------------------------------
-# The choice of shebang in calling scripts drastically affects `pstree -s $$`.
-#   - `#!/bin/bash`: Preserves a predictable parent process chain, allowing
-#     this script to correctly evaluate terminal vs. GUI contexts.
-#   - `#!/usr/bin/env bash`: Alters the environment resolution path and process
-#     ancestry via `env`, which can cause `pstree` to misidentify execution
-#     contexts (e.g., triggering silent failures or misrouting to fzf).
-#
-# Always ensure scripts calling this picker rely on a consistent interpreter path.
-# ==============================================================================
+# Picks one line from stdin: fzf when run from a terminal, otherwise a GUI
+# menu (wofi or walker, see MENU).
 
 # Ensure essential directories are in the PATH
 PATH=/usr/bin:/usr/local/bin:$HOME/.local/bin
@@ -36,22 +26,16 @@ if [ -z "$INPUT" ]; then
 	exit 1
 fi
 
-# Get the process tree of the current script instance to determine the caller
-PARENT_TREE=$(pstree -s $$)
-log_debug "PARENT_TREE: $PARENT_TREE"
-
-# List of known terminal emulators and shells
-TERMINALS="bash|zsh|fish|sh|foot|kitty|alacritty|ghostty|wezterm|gnome-terminal"
-
-# Logic: If any terminal or shell emulator is found in the parent process tree,
-# Match whole process names between pstree's "---" separators; a bare
-# substring match would take ssh or sshd for sh.
-if [[ "---$PARENT_TREE---" =~ ---($TERMINALS)--- ]]; then
-	log_debug "-> Matched terminal, running fzf"
+# Use fzf only when there is a controlling terminal to draw it on. Programs
+# started by the compositor (key bindings, menus) have none. This used to
+# match shell names in `pstree -s $$`, which broke whenever a caller used
+# `#!/usr/bin/env bash`: the caller then shows up as "bash" in the tree.
+if { true >/dev/tty; } 2>/dev/null; then
+	log_debug "-> terminal available, running fzf"
 	# Use fzf for TUI selection.
 	echo "$INPUT" | fzf --height=40% --reverse --prompt="Select: "
 else
-	log_debug "-> No terminal matched, falling back to GUI mode ($MENU)"
+	log_debug "-> no terminal, using GUI mode ($MENU)"
 	# Default to GUI mode using wofi or walker for Hyprland/Wayland environments.
 	if [ "$MENU" = "wofi" ]; then
 		log_debug "Executing wofi..."
