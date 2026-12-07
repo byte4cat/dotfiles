@@ -11,7 +11,7 @@ OPTIONS=(
 	"Reload Config"
 	"Restart PipeWire"
 	"Restart NetworkManager"
-	"Restart Wifi wlan0"
+	"Restart Wifi"
 	"System suspend"
 	"Logout"
 )
@@ -106,19 +106,19 @@ main() {
 	"Restart PipeWire")
 		logger "Restarting PipeWire"
 		notify-send "Restarting PipeWire"
-		~/.config/scripts/restart_pipewire
+		"$HOME/.local/bin/common/byte4work-restart-pipewire"
 		exit 0
 		;;
 	"Restart NetworkManager")
 		logger "Restarting NetworkManager"
 		notify-send "Restarting NetworkManager"
-		~/.config/scripts/restart_nw
+		"$HOME/.local/bin/common/byte4work-restart-network-manager"
 		exit 0
 		;;
-	"Restart Wifi wlan0")
-		logger "Restarting Wifi wlan0"
-		notify-send "Restarting Wifi wlan0"
-		~/.config/scripts/restart_wifi_wlan0
+	"Restart Wifi")
+		logger "Restarting Wifi"
+		notify-send "Restarting Wifi"
+		"$HOME/.local/bin/common/byte4work-restart-wifi"
 		exit 0
 		;;
 	"System suspend")

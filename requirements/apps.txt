@@ -118,6 +118,7 @@ picom
 feh
 clipmenu
 scrot
+xclip
 xss-lock
 xorg-server
 xorg-xinit

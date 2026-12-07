@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 
 # --- 配置 ---
-SAVE_DIR="$SCREENSHOT_DIR"
-LOG_FILE="$HOME/.local/bin/logs/screenshot.log"
+# SCREENSHOT_DIR is only exported by the Hyprland session; default to the
+# same folder byte4work-wl-screenshot uses.
+SAVE_DIR="${SCREENSHOT_DIR:-$HOME/Pictures/Screenshots}"
+LOG_DIR="$HOME/.local/bin/logs"
+LOG_FILE="$LOG_DIR/screenshot.log"
 TIMESTAMP=$(date +%Y%m%d-%H%M%S)
 # ---
 
