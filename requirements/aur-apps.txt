@@ -9,7 +9,6 @@ browsh-bin
 debtap
 discord-chat-exporter-cli
 downgrade
-librewolf-bin
 n-m3u8dl-re-bin
 osslsigncode
 qimgv-git
