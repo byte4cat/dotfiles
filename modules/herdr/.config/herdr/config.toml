@@ -25,7 +25,12 @@ switch_tab = "alt+1..9"
 # workspace(專案)切換:直立螢幕的側邊欄是上下排列,用 j/k
 previous_workspace = "alt+shift+k"
 next_workspace = "alt+shift+j"
-workspace_picker = "prefix+a" # 對應 tmux 的 prefix+a choose-session
+# Herdr's picker (navigate mode) only shows the list in the expanded sidebar;
+# prefix+j opens an fzf popup instead, like the tmux one (see below)
+workspace_picker = "prefix+w"
+# prefix+j/k are taken above and below, so pane up/down move to the arrows
+focus_pane_down = "prefix+down"
+focus_pane_up = "prefix+up"
 
 # 分割:與 tmux 的 prefix+v / prefix+s 一致
 split_vertical = "prefix+v"
@@ -33,6 +38,7 @@ split_horizontal = "prefix+s"
 settings = "prefix+shift+s" # 原本的 prefix+s 讓給分割
 
 reload_config = "prefix+shift+r" # 對應 tmux 的 prefix+R
+copy_mode = "prefix+k" # tmux: prefix+k copy-mode (herdr default prefix+[)
 edit_scrollback = "prefix+shift+e" # prefix+e 讓給 yazi popup
 
 # 右螢幕 tmux 換到目前專案的 session 並把焦點移過去(alt+enter 是 Claude Code 的換行,所以用 prefix+enter)
@@ -54,6 +60,14 @@ type = "popup"
 command = "byte4work-herdr-new"
 width = "80%"
 height = "60%"
+
+# Switch workspace with fzf, like tmux's prefix+j popup
+[[keys.command]]
+key = "prefix+j"
+type = "popup"
+command = "byte4work-herdr-switch"
+width = "60%"
+height = "50%"
 
 # popup:與 tmux 的 prefix+e 一致
 [[keys.command]]

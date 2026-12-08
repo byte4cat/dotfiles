@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Pick another Herdr workspace with fzf and focus it (Herdr popup on prefix+j / prefix+a).
+# Same idea as the tmux prefix+j session popup; Herdr's own picker needs the sidebar open.
+
+set -euo pipefail
+
+workspaces=$(herdr workspace list | jq -r '
+	.result.workspaces[]
+	| select(.focused | not)
+	| "\(.workspace_id)\t\(.label)\t\(.agent_status)"')
+[[ -n "$workspaces" ]] || exit 0
+
+choice=$(fzf --reverse --delimiter='\t' --with-nth=2,3 --prompt='workspace> ' <<<"$workspaces") || exit 0
+herdr workspace focus "${choice%%$'\t'*}" >/dev/null
