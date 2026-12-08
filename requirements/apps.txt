@@ -45,6 +45,7 @@ kubectl
 kwalletmanager
 libdvdcss
 libguestfs
+librewolf
 libmad
 libvncserver
 lua51
