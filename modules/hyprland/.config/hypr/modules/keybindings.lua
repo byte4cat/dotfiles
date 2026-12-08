@@ -126,6 +126,7 @@ hl.workspace_rule({
 hl.workspace_rule({ workspace = "special:music", on_created_empty = "[float] " .. myEnv.music })
 hl.workspace_rule({ workspace = "special:temp-s" })
 -- SUPER+X 的聊天視窗（Signal / LINE / WeChat…）：像 i3 一樣橫向排排站
+-- (stacked top to bottom on the portrait monitor; see the SUPER+X binding)
 hl.workspace_rule({ workspace = "special:msg", layout = "scrolling" })
 
 -- 不自動平分欄寬：聊天 App 太窄會沒辦法開對話框，所以每欄維持固定寬度
@@ -164,7 +165,20 @@ hl.bind(myEnv.mainMod .. " + V", function()
 	hl.dispatch(hl.dsp.workspace.toggle_special("music"))
 end)
 
-hl.bind(myEnv.mainMod .. " + X", hl.dsp.workspace.toggle_special("msg"))
+-- On a rotated (portrait) monitor side-by-side columns get too narrow, so stack
+-- the msg windows top to bottom there. Transforms 1/3/5/7 turn the monitor by
+-- 90 or 270 degrees. Re-adding the rule only changes its layout options; the
+-- scrolling layout reads them when it next lays the workspace out.
+hl.bind(myEnv.mainMod .. " + X", function()
+	local monitor = hl.get_active_monitor()
+	local portrait = monitor ~= nil and monitor.transform % 2 == 1
+	hl.workspace_rule({
+		workspace = "special:msg",
+		layout = "scrolling",
+		layout_opts = { direction = portrait and "down" or "right" },
+	})
+	hl.dispatch(hl.dsp.workspace.toggle_special("msg"))
+end)
 hl.bind(myEnv.mainMod .. " + SHIFT + X", hl.dsp.window.move({ workspace = "special:msg" }))
 
 hl.bind(myEnv.mainMod .. " + A", function()
