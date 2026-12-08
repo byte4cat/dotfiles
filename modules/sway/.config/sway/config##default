@@ -240,6 +240,7 @@ bindsym $mainMod+v exec PATH=$my_path byte4work-toggle-app-workspace sw_spotify 
 
 # 啟動器與工具
 bindsym $mainMod+d exec $menu
+bindsym $mainMod+Shift+e exec PATH=$my_path byte4work-walker-emojipicker
 bindsym $mainMod+n cyclenext
 bindsym $mainMod+Shift+n exec swaync-client -t
 
