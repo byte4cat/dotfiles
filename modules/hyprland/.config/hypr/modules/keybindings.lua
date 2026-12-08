@@ -112,7 +112,12 @@ end)
 for i = 1, 9 do
 	hl.workspace_rule({ workspace = tostring(i), monitor = myEnv.primaryMonitor })
 end
-hl.workspace_rule({ workspace = "10", monitor = myEnv.secondaryMonitor })
+-- SUPER+0 的 Agent 總覽(Herdr):左側直立螢幕,關掉後再切回來會自動重開
+hl.workspace_rule({
+	workspace = "10",
+	monitor = myEnv.secondaryMonitor,
+	on_created_empty = myEnv.herdr,
+})
 
 -- 動態創建 Special Workspaces 的空白預設
 hl.workspace_rule({
@@ -128,11 +133,11 @@ hl.workspace_rule({ workspace = "special:msg", layout = "scrolling" })
 -- （looknfeel.lua 的 scrolling.column_width），視窗多時用 SUPER+滾輪 或 SUPER+H/L 捲動。
 
 hl.workspace_rule({ workspace = "special:temp-i" })
--- SUPER+O 的 Agent 總覽(Herdr):固定在左側直立螢幕,關掉後再按會自動重開
+-- SUPER+O 的瀏覽器:固定在左側直立螢幕,關掉後再按會自動重開
 hl.workspace_rule({
 	workspace = "special:temp-o",
 	monitor = myEnv.secondaryMonitor,
-	on_created_empty = myEnv.herdr,
+	on_created_empty = myEnv.browser,
 })
 
 -- 常規 1-10 快捷鍵綁定

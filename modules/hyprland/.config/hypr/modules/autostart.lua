@@ -55,7 +55,7 @@ hl.on("hyprland.start", function()
 	exec("[workspace special:scratchpad-term] " .. myEnv.scratchpad)
 
 	-- Agent 總覽(Herdr)與右側 tmux 同步
-	exec("[workspace special:temp-o silent] " .. myEnv.herdr)
+	exec("[workspace 10 silent] " .. myEnv.herdr)
 	exec("byte4work-herdr-tmux-sync")
 
 	-- 通訊與多媒體 (silent 啟動)
