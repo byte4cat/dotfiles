@@ -30,6 +30,14 @@ hl.workspace_rule({ workspace = "f[1]", gaps_out = 0, gaps_in = 0 })
 -- hl.window_rule({ match = { float = false, workspace = "w[tv1]" }, border_size = 0 })
 -- hl.window_rule({ match = { float = false, workspace = "w[tv1]" }, rounding = 0 })
 
+-- Windows on a special workspace get their own border color: with
+-- dim_special = 0 nothing else shows that a special workspace is open
+hl.window_rule({
+	name = "special-workspace-border",
+	match = { workspace = "s[true]" },
+	border_color = _G.colors.tertiary,
+})
+
 -- 當視窗是show me the key 時, disable border
 hl.window_rule({
 	match = { class = "^(one.alynx.showmethekey)$" },
