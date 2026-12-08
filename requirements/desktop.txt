@@ -51,7 +51,6 @@ libvdpau
 spotify-launcher
 spotify-player
 signal-desktop
-phonon-qt6-mpv
 
 # Input method
 fcitx5-rime

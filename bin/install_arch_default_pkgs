@@ -105,7 +105,15 @@ setup_toolchains() {
 
 setup_docker() {
 	info "Setting up docker environment"
-	sudo systemctl enable --now docker
+	# After the full upgrade replaces the kernel, the running kernel's modules
+	# are gone until a reboot, and docker cannot load its netfilter modules.
+	# Enable it then, so it starts on the next boot, instead of failing here.
+	if [[ -d "/usr/lib/modules/$(uname -r)" ]]; then
+		sudo systemctl enable --now docker
+	else
+		sudo systemctl enable docker
+		warn "The kernel was upgraded; docker will start after a reboot."
+	fi
 	if ! grep -qw docker <<<"$(id -nG "$USER")"; then
 		sudo usermod -aG docker "$USER"
 		success "Added $USER to docker group (requires re-login)."
