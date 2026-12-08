@@ -151,6 +151,9 @@ workspace 7 output DisplayPort-0
 workspace 8 output DisplayPort-0
 workspace 9 output DisplayPort-0
 workspace 10 output HDMI-A-0
+
+# Workspace 2 (browser) opens tabbed, as on Sway
+for_window [workspace="2"] layout tabbed
 # $mod+o browser, on the left monitor like Hyprland's special:temp-o
 workspace sw_temp_o output HDMI-A-0
 
@@ -201,6 +204,7 @@ bindsym XF86AudioLowerVolume exec wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-
 bindsym $mod+bracketleft exec wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-
 bindsym XF86AudioMute exec wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
 bindsym $mod+backslash exec wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
+bindsym XF86AudioMicMute exec wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle
 
 # 亮度控制
 bindsym XF86MonBrightnessUp exec brightnessctl -e4 -n2 set 5%+
