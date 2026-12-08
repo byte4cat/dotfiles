@@ -83,6 +83,14 @@ bindkey -M viins '^A' beginning-of-line
 bindkey -M viins '^E' end-of-line
 bindkey -M viins '^W' backward-kill-word
 bindkey -M viins '^U' backward-kill-line
+bindkey -M viins '^K' kill-line
+
+# Ctrl+x Ctrl+e opens the current command line in $EDITOR (same key as bash);
+# v stays as visual mode for selecting
+autoload -Uz edit-command-line
+zle -N edit-command-line
+bindkey -M viins '^X^E' edit-command-line
+bindkey -M vicmd '^X^E' edit-command-line
 
 # vi mode 預設沒有綁 Ctrl/Alt+方向鍵、Home/End、Delete,在這裡補上(插入、指令模式都可用)
 for keymap in viins vicmd; do
