@@ -7,6 +7,8 @@ fzf-tab
 waypaper
 fcitx5-mcbopomofo-git
 bibata-cursor-theme-bin
+# SDDM login screen; bin/install_arch_default_pkgs picks its style
+sddm-astronaut-theme
 herdr-bin
 vesktop-bin
 
