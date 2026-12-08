@@ -34,7 +34,6 @@ rustlings
 
 # Editors and terminal workflow
 neovim
-gvim
 code
 tmux
 starship

@@ -145,7 +145,10 @@ main() {
 
 	info "=== [1/6] System Base ==="
 	if confirm "Perform a full system upgrade?"; then
-		sudo pacman -Syu --noconfirm
+		# On a system that has not been updated for a while, packages may be
+		# signed by keys its keyring does not have yet; update the keyring first.
+		sudo pacman -Sy --noconfirm --needed archlinux-keyring
+		sudo pacman -Su --noconfirm
 	fi
 	pacman_install base.txt
 	install_yay

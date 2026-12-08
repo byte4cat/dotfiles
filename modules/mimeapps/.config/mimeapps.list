@@ -7,7 +7,7 @@ application/sql=code-oss.desktop;nvim.desktop;vim.desktop;
 application/x-zerosize=code-oss.desktop;
 application/json=nvim.desktop;vim.desktop;
 image/jpeg=satty.desktop;
-text/markdown=gvim.desktop;
+text/markdown=nvim.desktop;vim.desktop;
 
 [Default Applications]
 x-scheme-handler/discord=vesktop.desktop
