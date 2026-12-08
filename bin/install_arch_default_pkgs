@@ -41,9 +41,17 @@ pacman_install() {
 # aur_install <list file>: yay installs repo and AUR packages alike, so this
 # also serves the lists that mix both (desktops/, hosts/).
 aur_install() {
-	local pkgs
+	local pkgs attempt
 	mapfile -t pkgs < <(read_list "$1")
-	yay -S --noconfirm --needed "${pkgs[@]}"
+	# yay clones every PKGBUILD at once, and the AUR sometimes resets one of
+	# those connections, which fails the whole list (seen twice in a row in a
+	# test VM, 2026-12-08). --needed makes a retry skip what is already in.
+	for attempt in 1 2 3; do
+		yay -S --noconfirm --needed "${pkgs[@]}" && return 0
+		warn "yay failed on $1 (attempt $attempt of 3)."
+		sleep 10
+	done
+	error "Could not install the packages in $1."
 }
 
 # install_host_packages: kernel, boot and drivers from hosts/<host>.txt
