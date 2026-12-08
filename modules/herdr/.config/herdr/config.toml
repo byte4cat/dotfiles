@@ -38,6 +38,7 @@ split_horizontal = "prefix+s"
 settings = "prefix+shift+s" # 原本的 prefix+s 讓給分割
 
 reload_config = "prefix+shift+r" # 對應 tmux 的 prefix+R
+detach = "prefix+d" # tmux: prefix+d detach; herdr default prefix+q is left unbound
 copy_mode = "prefix+k" # tmux: prefix+k copy-mode (herdr default prefix+[)
 edit_scrollback = "prefix+shift+e" # prefix+e 讓給 yazi popup
 
