@@ -12,7 +12,6 @@ set $altMod Mod1
 # 核心路徑與工具定義 (完美同步你的 Hyprland 配置)
 set $terminal ghostty
 # set $terminal alacritty
-set $fileManager thunar
 set $browser firefox
 set $menu rofi -show drun
 set $fileManager GTK_THEME=adw-gtk3-dark thunar
@@ -67,6 +66,9 @@ exec --no-startup-id clipmenud &
 
 # Herdr on the left monitor, like Hyprland's workspace 10
 exec --no-startup-id i3-msg 'workspace 10; exec ghostty -e herdr'
+# Main workspaces, as on Hyprland and Sway
+exec --no-startup-id i3-msg 'workspace 1; exec $terminal'
+exec --no-startup-id i3-msg 'workspace 2; exec $browser'
 
 ######################
 ### 視窗外觀與規則 ###
@@ -96,8 +98,12 @@ bindsym $mod+d exec $menu
 # === 視窗狀態操作 ===
 bindsym $mod+Shift+f floating toggle
 bindsym $mod+f fullscreen toggle
-bindsym $mod+p layout toggle split       # 模擬 pseudo 效果
-bindsym $mod+n focus next                # 切換下一個視窗
+# 模擬 pseudo 效果
+bindsym $mod+p layout toggle split
+# 切換下一個視窗
+bindsym $mod+n focus next
+# i3 uses dunst, which has no notification center: show the last one again
+bindsym $mod+Shift+n exec dunstctl history-pop
 bindsym $mod+c exec $quickmenu
 bindsym $mod+Shift+e exec $emojipicker
 bindsym $mod+w exec byte4work-waypaper-selector
@@ -190,7 +196,8 @@ tiling_drag modifier titlebar
 
 # === 截圖系統 (因應 X11 精準調整) ===
 # 呼叫你原本存在 ~/.local/bin/x11/ 下的 x11 專用腳本
-bindsym $mod+Control+1 exec ~/.local/bin/x11/byte4work-screenshot full  # 全螢幕/視窗
+# 全螢幕/視窗
+bindsym $mod+Control+1 exec ~/.local/bin/x11/byte4work-screenshot full
 bindsym $mod+Control+2 exec ~/.local/bin/x11/byte4work-screenshot window
 bindsym $mod+Control+3 exec ~/.local/bin/x11/byte4work-screenshot region
 bindsym $mod+Control+Shift+1 exec ~/.local/bin/x11/byte4work-screenshot save-full
