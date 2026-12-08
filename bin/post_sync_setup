@@ -34,7 +34,9 @@ apply_wallpaper() {
 		warn "Wallpaper not found at $DEFAULT_WALLPAPER, skipping matugen."
 		return 0
 	fi
-	matugen image "$DEFAULT_WALLPAPER" --quiet
+	# Without a terminal matugen cannot ask which source colour to use and
+	# fails; take the first, as byte4work-waypaper-theme-switcher does.
+	matugen image "$DEFAULT_WALLPAPER" --quiet --source-color-index 0
 	if [[ -z "${WAYLAND_DISPLAY:-}" ]]; then
 		warn "No Wayland session; set the wallpaper after logging in to Hyprland."
 		return 0
