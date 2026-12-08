@@ -54,6 +54,8 @@ alias rall=reload_all_panes
 # Wayland / Sway / Hyprland / X11 / TTY
 typeset -U path PATH
 export PATH="/home/neil/.local/bin/common:/home/neil/.local/private/bin:/usr/local/bin:/usr/bin:$PATH"
+# Completions for the private scripts; must come before compinit in .zshrc
+fpath=("$HOME/.local/private/zsh/completions" $fpath)
 if [[ "$XDG_SESSION_TYPE" == "wayland" ]]; then
     alias sayenv="echo 'Running on Wayland ($XDG_CURRENT_DESKTOP)'"
     export PATH="/home/neil/.local/bin/wayland:$PATH"
