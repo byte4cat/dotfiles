@@ -51,6 +51,8 @@ smart_gaps on
 smart_borders on
 
 # -- auto apps --
+# Herdr on the left monitor, like Hyprland's workspace 10
+exec swaymsg 'workspace 10; exec $terminal -e herdr'
 exec swaymsg 'workspace 1; exec $terminal'
 exec swaymsg 'workspace 2; exec $browser'
 
@@ -93,12 +95,16 @@ workspace 7 output DP-1
 workspace 8 output DP-1
 workspace 9 output DP-1
 workspace 10 output HDMI-A-1
+# SUPER+O browser, on the left monitor like Hyprland's special:temp-o
+workspace sw_temp_o output HDMI-A-1
 
 for_window [workspace="2"] layout tabbed
 
 # --- 視窗規則 ---
-assign [class="Signal"] workspace "sw_signal"
-assign [class="vesktop"] workspace "sw_vesktop"
+# SUPER+X: chat apps share one workspace, like Hyprland's special:msg.
+# Native Wayland windows match app_id; XWayland ones match class.
+assign [app_id="^(signal|vesktop)$"] workspace "sw_msg"
+assign [class="^(Signal|vesktop)$"] workspace "sw_msg"
 
 for_window [class="^.*$"] opacity 0.96
 for_window [app_id="^(firefox|brave-browser|librewolf)$"] opacity 1.0
@@ -205,6 +211,12 @@ bindsym $mainMod+Shift+backslash exec "swayosd-client --input-volume mute-toggle
 bindsym XF86MonBrightnessUp exec "swayosd-client --brightness +5"
 bindsym XF86MonBrightnessDown exec "swayosd-client --brightness -5"
 
+# Media keys
+bindsym --locked XF86AudioNext exec playerctl next
+bindsym --locked XF86AudioPrev exec playerctl previous
+bindsym --locked XF86AudioPlay exec playerctl play-pause
+bindsym --locked XF86AudioPause exec playerctl play-pause
+
 bindsym $mainMod+Return exec $terminal
 bindsym $mainMod+q kill
 bindsym $mainMod+b exec $browser
@@ -212,10 +224,15 @@ bindsym $mainMod+e exec $file_manager
 bindsym $mainMod+m exec PATH=$my_path byte4work-walker-power-menu
 
 # 特殊工作區
-bindsym $mainMod+x exec PATH=$my_path byte4work-toggle-app-workspace sw_signal signal-desktop
-bindsym $mainMod+Shift+x move container to workspace "sw_signal"; workspace "sw_signal"
-bindsym $mainMod+s exec PATH=$my_path byte4work-toggle-app-workspace sw_vesktop vesktop
-bindsym $mainMod+Shift+s move container to workspace "sw_vesktop"; workspace "sw_vesktop"
+bindsym $mainMod+x exec PATH=$my_path byte4work-toggle-app-workspace sw_msg sh -c 'signal-desktop & vesktop'
+bindsym $mainMod+Shift+x move container to workspace "sw_msg"; workspace "sw_msg"
+# SUPER+S / I: empty scratch workspaces; SUPER+O: browser on the left monitor
+bindsym $mainMod+s exec PATH=$my_path byte4work-toggle-app-workspace sw_temp_s
+bindsym $mainMod+Shift+s move container to workspace "sw_temp_s"; workspace "sw_temp_s"
+bindsym $mainMod+i exec PATH=$my_path byte4work-toggle-app-workspace sw_temp_i
+bindsym $mainMod+Shift+i move container to workspace "sw_temp_i"; workspace "sw_temp_i"
+bindsym $mainMod+o exec PATH=$my_path byte4work-toggle-app-workspace sw_temp_o $browser
+bindsym $mainMod+Shift+o move container to workspace "sw_temp_o"; workspace "sw_temp_o"
 
 # Scratchpad
 bindsym $mainMod+a exec PATH=$my_path byte4work-toggle-scratch-term-workspace
@@ -235,20 +252,14 @@ bindsym $mainMod+w exec PATH=$my_path byte4work-waypaper-selector; exec swaymsg 
 bindsym $mainMod+Shift+b exec PATH=$my_path byte4work-babycam
 
 # --- Screenshot ---
-# 截圖整個螢幕 (Ctrl+1)
-bindsym $mainMod+Control+1 exec grim - | wl-copy && notify-send "Screenshot copied to clipboard"
-# 截圖視窗 (Ctrl+2)
-bindsym $mainMod+Control+2 exec grim -g "$(slurp)" - | wl-copy && notify-send "Screenshot copied to clipboard"
-# 截圖區域 (Ctrl+3)
-bindsym $mainMod+Control+3 exec grim -g "$(slurp)" - | wl-copy && notify-send "Screenshot copied to clipboard"
-
-# --- Screenshot (Edit with Satty) ---
-# 截圖整個螢幕並用 satty 編輯 (Ctrl+Shift+1)
-bindsym $mainMod+Control+Shift+1 exec grim - | satty --filename - --fullscreen
-# 截圖視窗並用 satty 編輯 (Ctrl+Shift+2)
-bindsym $mainMod+Control+Shift+2 exec grim -g "$(slurp)" - | satty --filename -
-# 截圖選取區域並用 satty 編輯 (Ctrl+Shift+3)
-bindsym $mainMod+Control+Shift+3 exec grim -g "$(slurp)" - | satty --filename -
+# Same script and keys as Hyprland: saves to ~/Pictures/Screenshots and copies;
+# with Shift it opens satty instead. 1 = monitor, 2 = window, 3 = region.
+bindsym $mainMod+Control+1 exec PATH=$my_path byte4work-wl-screenshot full
+bindsym $mainMod+Control+2 exec PATH=$my_path byte4work-wl-screenshot window
+bindsym $mainMod+Control+3 exec PATH=$my_path byte4work-wl-screenshot region
+bindsym $mainMod+Control+Shift+1 exec PATH=$my_path byte4work-wl-screenshot full edit
+bindsym $mainMod+Control+Shift+2 exec PATH=$my_path byte4work-wl-screenshot window edit
+bindsym $mainMod+Control+Shift+3 exec PATH=$my_path byte4work-wl-screenshot region edit
 
 input "type:keyboard" {
     xkb_layout us

@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Toggle a named Sway workspace that holds one app:
-#   byte4work-toggle-app-workspace <workspace> <command> [args...]
+#   byte4work-toggle-app-workspace <workspace> [command [args...]]
 # On the workspace already: go back to the previous one. Otherwise switch to
-# it, and start the app when the workspace is empty.
+# it, and start the app when the workspace is empty. Without a command it is
+# a plain scratch workspace, like Hyprland's special workspaces.
 set -euo pipefail
 
 main() {
-	if (($# < 2)); then
-		echo "usage: $(basename "$0") <workspace> <command> [args...]" >&2
+	if (($# < 1)); then
+		echo "usage: $(basename "$0") <workspace> [command [args...]]" >&2
 		exit 1
 	fi
 	local workspace="$1"
@@ -26,7 +27,7 @@ main() {
 		'[.. | objects | select(.type == "workspace" and .name == $name) | .nodes[]] | length')
 
 	swaymsg workspace "$workspace" >/dev/null
-	if ((windows == 0)); then
+	if ((windows == 0 && $# > 0)); then
 		setsid -f "$@" >/dev/null 2>&1
 	fi
 }

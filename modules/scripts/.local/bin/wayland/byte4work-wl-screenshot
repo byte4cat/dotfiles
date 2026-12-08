@@ -12,14 +12,31 @@ dir="${SCREENSHOT_DIR:-$HOME/Pictures/Screenshots}"
 mkdir -p "$dir"
 file="$dir/$(date +'%Y%m%d-%H%M%S').png"
 
+# Sway sets SWAYSOCK; anything else is treated as Hyprland.
+focused_output() {
+	if [ -n "${SWAYSOCK:-}" ]; then
+		swaymsg -t get_outputs | jq -r '.[] | select(.focused) | .name'
+	else
+		hyprctl monitors -j | jq -r '.[] | select(.focused) | .name'
+	fi
+}
+
+focused_window_geometry() {
+	if [ -n "${SWAYSOCK:-}" ]; then
+		swaymsg -t get_tree | jq -r '.. | objects | select((.type == "con" or .type == "floating_con") and .focused) | .rect | "\(.x),\(.y) \(.width)x\(.height)"'
+	else
+		hyprctl activewindow -j | jq -r 'select(.address != null) | "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"'
+	fi
+}
+
 geometry=()
 case "$mode" in
 full)
-	output=$(hyprctl monitors -j | jq -r '.[] | select(.focused) | .name')
+	output=$(focused_output)
 	[ -n "$output" ] && geometry=(-o "$output")
 	;;
 window)
-	g=$(hyprctl activewindow -j | jq -r 'select(.address != null) | "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"')
+	g=$(focused_window_geometry)
 	if [ -z "$g" ]; then
 		notify-send "Screenshot" "No active window"
 		exit 1
