@@ -477,6 +477,10 @@ action_restart_osd() { restart_daemon osd "OSD"; }
 action_restart_launcher() { restart_daemon launcher "Launcher"; }
 action_restart_input_method() { restart_daemon input-method "Input Method"; }
 
+action_login_screen() {
+	MENU_BACKEND="$MENU_BACKEND" "$SCRIPTS_WAYLAND_DIR/byte4work-sddm-theme"
+}
+
 action_kill_window() {
 	if [ "${XDG_CURRENT_DESKTOP:-}" != "Hyprland" ]; then
 		notify "Kill Window" "Only supported on Hyprland"
@@ -503,6 +507,7 @@ ENTRIES=(
 	"Power Profile|action_power_profile"
 	"Toggle Sleep|action_toggle_sleep"
 	"Toggle VPN|action_vpn"
+	"Login Screen Theme…|action_login_screen"
 	"Reload Config|action_reload_config"
 	"Restart PipeWire|action_restart_pipewire"
 	"Restart NetworkManager|action_restart_network_manager"

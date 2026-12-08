@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+# Switch the sddm-astronaut-theme login screen style and make its background
+# the default wallpaper (the one Super+Z resets to), with matching colours.
+#
+# Usage: byte4work-sddm-theme [style]
+#   Without a style, pick one from a menu (MENU_BACKEND=walker|wofi).
+#   Styles are the .conf files in $THEME_DIR/Themes.
+set -euo pipefail
+
+readonly THEME=sddm-astronaut-theme
+readonly THEME_DIR="/usr/share/sddm/themes/$THEME"
+readonly WALLPAPER_DIR="$HOME/.local/share/wallpapers"
+readonly STATE_FILE="$HOME/.local/state/waypaper/default.toml"
+
+# shellcheck source=../../lib/byte4work/menu.sh
+source "$HOME/.local/lib/byte4work/menu.sh"
+# shellcheck source=../../lib/byte4work/log.sh
+source "$HOME/.local/lib/byte4work/log.sh"
+
+fail() {
+	log_error "$1"
+	notify-send -u critical "Login Screen" "$1"
+	exit 1
+}
+
+# config_file: the style file metadata.desktop points at (Themes/astronaut.conf)
+config_file() {
+	sed -n 's/^ConfigFile=//p' "$THEME_DIR/metadata.desktop"
+}
+
+list_styles() {
+	find "$THEME_DIR/Themes" -maxdepth 1 -name '*.conf' -printf '%f\n' | sed 's/\.conf$//' | sort
+}
+
+# current_style: the style whose file matches the .user override, if any
+current_style() {
+	local override style
+	override="$THEME_DIR/$(config_file).user"
+	[[ -f "$override" ]] || return 0
+	while IFS= read -r style; do
+		if cmp -s "$override" "$THEME_DIR/Themes/$style.conf"; then
+			echo "$style"
+			return 0
+		fi
+	done < <(list_styles)
+}
+
+pick_style() {
+	local current style
+	current=$(current_style)
+	list_styles | while IFS= read -r style; do
+		if [[ "$style" == "$current" ]]; then
+			echo "★ $style"
+		else
+			echo "  $style"
+		fi
+	done | menu "Login screen style…" | sed 's/^[★ ]*//'
+}
+
+# SDDM reads <ConfigFile>.user on top of the style file; unlike metadata.desktop
+# no package owns it, so updates keep the choice. Same as setup_login_screen in
+# bin/install_arch_default_pkgs.
+apply_login_screen() {
+	local style="$1"
+	pkexec sh -c '
+		cp "$1" "$2" &&
+		mkdir -p /etc/sddm.conf.d &&
+		printf "[Theme]\nCurrent=%s\n" "$3" > /etc/sddm.conf.d/theme.conf
+	' sh "$THEME_DIR/Themes/$style.conf" "$THEME_DIR/$(config_file).user" "$THEME"
+}
+
+# wallpaper_for <style>: our copy of the style's background. Animated styles
+# (.mp4, .gif) use the still image of the same name, or its _static variant.
+wallpaper_for() {
+	local background name candidate
+	background=$(sed -n 's/^Background="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' "$THEME_DIR/Themes/$1.conf")
+	name=$(basename "${background%.*}")
+	for candidate in "astronaut-$name.png" "astronaut-${name}_static.png"; do
+		if [[ -f "$WALLPAPER_DIR/$candidate" ]]; then
+			echo "$WALLPAPER_DIR/$candidate"
+			return 0
+		fi
+	done
+}
+
+# set_default_wallpaper <file>: record it where Super+Z and waypaper read it,
+# show it, and regenerate the colours, as byte4work-waypaper-theme-switcher does.
+set_default_wallpaper() {
+	local file="$1"
+	mkdir -p "$(dirname "$STATE_FILE")"
+	if grep -q '^wallpaper =' "$STATE_FILE" 2>/dev/null; then
+		sed -i "s#^wallpaper = .*#wallpaper = $file#" "$STATE_FILE"
+	else
+		printf '[State]\nwallpaper = %s\n' "$file" >>"$STATE_FILE"
+	fi
+	awww img "$file" --transition-type random
+	matugen image "$file" --quiet --source-color-index 0
+}
+
+main() {
+	[[ -f "$THEME_DIR/metadata.desktop" ]] || fail "$THEME is not installed"
+
+	local style="${1:-}"
+	[[ -n "$style" ]] || style=$(pick_style)
+	[[ -n "$style" ]] || exit 0
+	[[ -f "$THEME_DIR/Themes/$style.conf" ]] || fail "Unknown style: $style"
+
+	log_info "switching login screen to $style"
+	apply_login_screen "$style" || fail "Could not set the login screen to $style"
+
+	local wallpaper
+	wallpaper=$(wallpaper_for "$style")
+	if [[ -z "$wallpaper" ]]; then
+		notify-send "Login Screen" "Set to $style; no matching wallpaper in $WALLPAPER_DIR"
+		return 0
+	fi
+	set_default_wallpaper "$wallpaper" || fail "Could not set the wallpaper $wallpaper"
+	notify-send -i "$wallpaper" "Login Screen" "Set to $style, wallpaper updated"
+}
+
+main "$@"
