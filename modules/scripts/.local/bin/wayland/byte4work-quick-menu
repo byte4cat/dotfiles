@@ -9,6 +9,7 @@
 #   3. Registry : ENTRIES ("Label|function"), shown in order and dispatched by main
 #
 # To add a feature: write an action_* function, then add one line to ENTRIES.
+# Entries that belong outside this repo go in EXTRA_ENTRIES_FILE (see below).
 
 SCRIPTS_COMMON_DIR="$HOME/.local/bin/common"
 SCRIPTS_WAYLAND_DIR="$HOME/.local/bin/wayland"
@@ -520,8 +521,29 @@ ENTRIES=(
 	"Kill Window…|action_kill_window"
 )
 
+# Entries kept outside this repo, one "Label|command [args…]" per line; lines
+# starting with # are skipped. The command is split on spaces, never evaluated.
+EXTRA_ENTRIES_FILE="$HOME/.local/private/byte4work/quick-menu-entries"
+
+# load_extra_entries: append the entries of EXTRA_ENTRIES_FILE to ENTRIES,
+# marked so main runs them as commands instead of action functions
+load_extra_entries() {
+	[[ -f "$EXTRA_ENTRIES_FILE" ]] || return 0
+	local line
+	while IFS= read -r line; do
+		[[ -n "$line" && "$line" != \#* && "$line" == *"|"* ]] || continue
+		ENTRIES+=("${line%%|*}|run_extra_entry ${line#*|}")
+	done <"$EXTRA_ENTRIES_FILE"
+}
+
+run_extra_entry() {
+	log_info "Running extra entry: $*"
+	"$@"
+}
+
 main() {
 	local cmd entry selection
+	local -a target
 	for cmd in "$(menu_backend_cmd)" wpctl notify-send; do
 		command -v "$cmd" >/dev/null 2>&1 || {
 			echo "Missing $cmd" >&2
@@ -531,6 +553,7 @@ main() {
 	done
 
 	log_info "Script started"
+	load_extra_entries
 
 	selection=$(for entry in "${ENTRIES[@]}"; do printf "%s\n" "${entry%%|*}"; done | menu "Select item…")
 	[ -z "$selection" ] && exit 0
@@ -538,7 +561,9 @@ main() {
 
 	for entry in "${ENTRIES[@]}"; do
 		if [[ "${entry%%|*}" == "$selection" ]]; then
-			"${entry#*|}"
+			# Split on spaces on purpose: extra entries carry arguments
+			read -ra target <<<"${entry#*|}"
+			"${target[@]}"
 			exit $?
 		fi
 	done
