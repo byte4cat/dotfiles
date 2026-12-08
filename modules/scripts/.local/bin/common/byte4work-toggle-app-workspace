@@ -1,10 +1,17 @@
 #!/usr/bin/env bash
-# Toggle a named Sway workspace that holds one app:
+# Toggle a named Sway or i3 workspace that holds one app:
 #   byte4work-toggle-app-workspace <workspace> [command [args...]]
 # On the workspace already: go back to the previous one. Otherwise switch to
 # it, and start the app when the workspace is empty. Without a command it is
 # a plain scratch workspace, like Hyprland's special workspaces.
 set -euo pipefail
+
+# Sway sets SWAYSOCK; otherwise assume i3, whose IPC takes the same commands.
+if [[ -n "${SWAYSOCK:-}" ]]; then
+	readonly WM_MSG=swaymsg
+else
+	readonly WM_MSG=i3-msg
+fi
 
 main() {
 	if (($# < 1)); then
@@ -15,18 +22,18 @@ main() {
 	shift
 
 	local current
-	current=$(swaymsg -t get_workspaces | jq -r '.[] | select(.focused).name')
+	current=$("$WM_MSG" -t get_workspaces | jq -r '.[] | select(.focused).name')
 	if [[ "$current" == "$workspace" ]]; then
-		swaymsg workspace back_and_forth >/dev/null
+		"$WM_MSG" workspace back_and_forth >/dev/null
 		exit 0
 	fi
 
 	# A workspace that does not exist yet has no node, so count 0 then.
 	local windows
-	windows=$(swaymsg -t get_tree | jq --arg name "$workspace" \
+	windows=$("$WM_MSG" -t get_tree | jq --arg name "$workspace" \
 		'[.. | objects | select(.type == "workspace" and .name == $name) | .nodes[]] | length')
 
-	swaymsg workspace "$workspace" >/dev/null
+	"$WM_MSG" workspace "$workspace" >/dev/null
 	if ((windows == 0 && $# > 0)); then
 		setsid -f "$@" >/dev/null 2>&1
 	fi
