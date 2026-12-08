@@ -4,10 +4,14 @@
 # Arch Linux System Deployment Script
 #
 # Installs every package listed in requirements/{base,dev,desktop,aur}.txt
-# (plus go.txt and cargo.txt tools),
-# asks before installing the optional requirements/{apps,aur-apps}.txt, and
-# sets up toolchains and services. Dotfiles are deployed afterwards by
-# `install` (sync_dotfiles), followed by bin/post_sync_setup.
+# (plus go.txt and cargo.txt tools), this host's requirements/hosts/<host>.txt
+# and the chosen desktops' requirements/desktops/<desktop>.txt, asks before
+# installing the optional requirements/{apps,aur-apps}.txt, and sets up
+# toolchains and services. Dotfiles are deployed afterwards by `install`
+# (sync_dotfiles), followed by bin/post_sync_setup.
+#
+# Usage: install_arch_default_pkgs [hyprland] [sway] [i3]
+#   No desktop given installs all of them.
 # ==============================================================================
 set -euo pipefail
 
@@ -16,6 +20,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DOTFILES_DIR="$(dirname "$SCRIPT_DIR")"
 REQUIREMENTS_DIR="$DOTFILES_DIR/requirements"
 source "$DOTFILES_DIR/lib/common"
+
+# Each has a requirements/desktops/<name>.txt; `install` offers the same names.
+readonly ALL_DESKTOPS=(hyprland sway i3)
 
 # read_list <file>: print one entry per line, without comments and blank lines
 read_list() {
@@ -31,11 +38,38 @@ pacman_install() {
 	sudo pacman -S --noconfirm --needed "${pkgs[@]}"
 }
 
-# aur_install <list file>
+# aur_install <list file>: yay installs repo and AUR packages alike, so this
+# also serves the lists that mix both (desktops/, hosts/).
 aur_install() {
 	local pkgs
 	mapfile -t pkgs < <(read_list "$1")
 	yay -S --noconfirm --needed "${pkgs[@]}"
+}
+
+# install_host_packages: kernel, boot and drivers from hosts/<host>.txt
+install_host_packages() {
+	local list
+	list="hosts/$(detect_host).txt"
+	if [[ ! -f "$REQUIREMENTS_DIR/$list" ]]; then
+		warn "No requirements/$list, skipping host packages."
+		return 0
+	fi
+	aur_install "$list"
+}
+
+# install_desktops <desktop>...: each desktop's list, plus the shared Wayland
+# one when Hyprland or Sway is among them.
+install_desktops() {
+	local desktop
+	for desktop in "$@"; do
+		if [[ "$desktop" == hyprland || "$desktop" == sway ]]; then
+			aur_install desktops/wayland.txt
+			break
+		fi
+	done
+	for desktop in "$@"; do
+		aur_install "desktops/$desktop.txt"
+	done
 }
 
 install_yay() {
@@ -101,12 +135,21 @@ setup_shell() {
 }
 
 main() {
+	local desktops=("$@")
+	((${#desktops[@]} > 0)) || desktops=("${ALL_DESKTOPS[@]}")
+	local desktop
+	for desktop in "${desktops[@]}"; do
+		[[ " ${ALL_DESKTOPS[*]} " == *" $desktop "* ]] ||
+			error "Unknown desktop: $desktop (expected: ${ALL_DESKTOPS[*]})"
+	done
+
 	info "=== [1/6] System Base ==="
 	if confirm "Perform a full system upgrade?"; then
 		sudo pacman -Syu --noconfirm
 	fi
 	pacman_install base.txt
 	install_yay
+	install_host_packages
 	sudo systemctl enable --now NetworkManager bluetooth fail2ban cronie
 
 	info "=== [2/6] Developer Tooling ==="
@@ -114,8 +157,9 @@ main() {
 	setup_toolchains
 	setup_docker
 
-	info "=== [3/6] Desktop Environment ==="
+	info "=== [3/6] Desktop Environment (${desktops[*]}) ==="
 	pacman_install desktop.txt
+	install_desktops "${desktops[@]}"
 	sudo systemctl enable --now power-profiles-daemon
 
 	info "=== [4/6] AUR Packages ==="

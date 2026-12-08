@@ -1,0 +1,41 @@
+# Shared by the Wayland desktops (Hyprland and Sway); installed with either.
+# Installed with yay (repo and AUR packages alike) when this desktop is picked
+# in `install`. One package per line; text after "#" is ignored.
+
+# Toolkit and session support
+qt5-wayland
+qt6-wayland
+
+# Shell UI and launchers
+quickshell
+swaync
+swayosd
+matugen
+awww
+wofi
+wtype
+rofimoji
+wlogout
+walker-bin
+elephant-bin
+elephant-bluetooth-bin
+elephant-calc-bin
+elephant-clipboard-bin
+elephant-desktopapplications-bin
+elephant-files-bin
+elephant-menus-bin
+elephant-providerlist-bin
+elephant-symbols-bin
+elephant-todo-bin
+elephant-unicode-bin
+elephant-websearch-bin
+
+# Clipboard and screenshots
+cliphist
+wl-clipboard
+grim
+slurp
+satty
+
+# Terminal
+foot

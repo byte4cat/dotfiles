@@ -1,0 +1,11 @@
+# Hyprland (the main desktop).
+# Installed with yay (repo and AUR packages alike) when this desktop is picked
+# in `install`. One package per line; text after "#" is ignored.
+
+hyprland
+hyprlock
+hypridle
+uwsm
+xdg-desktop-portal-hyprland
+polkit-kde-agent
+hyprshade

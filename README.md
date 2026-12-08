@@ -73,6 +73,8 @@ The lists of packages to install are managed in separate files for simplicity:
 - `requirements/go.txt`: Go tools installed via `go install`.
 - `requirements/cargo.txt`: Rust tools Arch does not package, installed via `cargo install --locked`.
 - `requirements/apps.txt`, `aur-apps.txt`: optional apps; the installer asks before installing them.
+- `requirements/desktops/`: one list per desktop (`hyprland.txt`, `sway.txt`, `i3.txt`) plus `wayland.txt`, shared by Hyprland and Sway. `install` asks which desktops to set up (default: all); installed via `yay`, so a list may mix repo and AUR packages.
+- `requirements/hosts/<hostname>.txt`: kernel, boot and drivers for one machine, installed via `yay` when the hostname (or `DOTFILES_HOST`) matches.
 
 To add or remove packages, edit these files. Run `./bin/sync_pkgs` to see installed packages that no list mentions.
 
@@ -92,8 +94,8 @@ matches, in that order; the variants themselves are never stowed.
 
 ## Structure
 
-- `install`: runs the three steps below in order.
-- `bin/install_arch_default_pkgs`: installs the `requirements/` lists, toolchains and services.
+- `install`: asks which desktops to install, then runs the three steps below in order.
+- `bin/install_arch_default_pkgs [hyprland] [sway] [i3]`: installs the `requirements/` lists (all desktops when none is given), toolchains and services.
 - `bin/sync_dotfiles`: resolves `##` variants and stows `modules/` into `~`.
 - `bin/post_sync_setup`: nvim plugins, `git lfs pull`, wallpaper and theme setup.
 - `modules/`: one `stow` package per program.

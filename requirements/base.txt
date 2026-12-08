@@ -31,6 +31,10 @@ cronie
 zram-generator
 timeshift
 reflector
+iw
+iwd
+wireless_tools
+wpa_supplicant
 
 # CLI tools
 curl
@@ -49,6 +53,9 @@ less
 wget
 xdg-utils
 inotify-tools
+dmidecode
+lshw
+smartmontools
 
 # Zsh
 zsh

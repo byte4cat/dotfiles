@@ -1,0 +1,33 @@
+# i3 on X11, kept as a fallback in case Wayland breaks after an update.
+# Installed with yay (repo and AUR packages alike) when this desktop is picked
+# in `install`. One package per line; text after "#" is ignored.
+
+# Window manager and bar
+i3-wm
+i3lock
+i3status
+i3blocks
+polybar
+xss-lock
+
+# Menus, notifications and compositor
+rofi
+dmenu
+dunst
+picom
+polkit-gnome
+
+# Wallpaper, clipboard and screenshots
+feh
+clipmenu
+xclip
+xdotool
+scrot
+
+# X server
+xorg-server
+xorg-xinit
+xorg-xrandr
+xorg-xrdb
+xorg-xsetroot
+xterm

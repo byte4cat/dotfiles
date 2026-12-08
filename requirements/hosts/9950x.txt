@@ -1,0 +1,52 @@
+# Packages for the host "9950x": kernel, boot and drivers for this hardware.
+# Installed with yay (xf86-video-vmware is in the AUR) when the hostname, or
+# DOTFILES_HOST, matches this file's name. One package per line; text after
+# "#" is ignored.
+
+# Kernel, boot and firmware (archinstall puts these in)
+base
+linux
+linux-lts
+linux-firmware
+amd-ucode
+grub
+efibootmgr
+btrfs-progs
+plymouth
+acpid
+
+# linux-tools group
+bootconfig
+bpf
+cpupower
+hyperv
+intel-speed-select
+kcpuid
+perf
+tmon
+turbostat
+usbip
+x86_energy_perf_policy
+
+# GPU drivers (archinstall's "all open-source drivers")
+mesa-utils
+vulkan-radeon
+vulkan-intel
+vulkan-nouveau
+vulkan-tools
+vulkan-headers
+lib32-mesa
+lib32-vulkan-radeon
+lib32-libglvnd
+lib32-gamemode
+intel-media-driver
+libva-intel-driver
+xf86-video-amdgpu
+xf86-video-ati
+xf86-video-nouveau
+xf86-video-vmware
+
+# GPU monitors
+amdgpu_top
+radeontop
+nvtop

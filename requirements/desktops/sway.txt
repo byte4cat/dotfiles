@@ -1,0 +1,8 @@
+# Sway, kept as a fallback in case Hyprland breaks after an update.
+# Installed with yay (repo and AUR packages alike) when this desktop is picked
+# in `install`. One package per line; text after "#" is ignored.
+
+sway
+swayidle
+# The lock screen uses swaylock-effects options
+swaylock-effects

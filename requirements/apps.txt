@@ -103,27 +103,3 @@ w3m
 wev
 wqy-zenhei
 ytfzf
-
-# Fallback desktops (Sway / i3), kept in case Hyprland breaks after an update
-sway
-swayidle
-i3-wm
-i3lock
-i3status
-i3blocks
-polybar
-dmenu
-dunst
-picom
-feh
-clipmenu
-scrot
-xclip
-xdotool
-xss-lock
-xorg-server
-xorg-xinit
-xorg-xrandr
-xorg-xrdb
-xorg-xsetroot
-polkit-gnome

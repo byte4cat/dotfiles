@@ -2,24 +2,10 @@
 # One package per line; text after "#" is ignored.
 
 # Shell and desktop
+yay
 fzf-tab
-hyprshade
 waypaper
-walker-bin
-elephant-bin
-elephant-bluetooth-bin
-elephant-calc-bin
-elephant-clipboard-bin
-elephant-desktopapplications-bin
-elephant-files-bin
-elephant-menus-bin
-elephant-providerlist-bin
-elephant-symbols-bin
-elephant-todo-bin
-elephant-unicode-bin
-elephant-websearch-bin
 fcitx5-mcbopomofo-git
-wlogout
 bibata-cursor-theme-bin
 herdr-bin
 vesktop-bin

@@ -7,14 +7,19 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REQUIREMENTS_DIR="$(dirname "$SCRIPT_DIR")/requirements"
+DOTFILES_DIR="$(dirname "$SCRIPT_DIR")"
+REQUIREMENTS_DIR="$DOTFILES_DIR/requirements"
+source "$DOTFILES_DIR/lib/common"
 
 # Debug packages are pulled in by makepkg, not chosen by hand.
 readonly IGNORE_PATTERN='-debug$'
 
 listed_pkgs() {
 	local file
-	for file in "$REQUIREMENTS_DIR"/*.txt; do
+	# Every desktop counts, but only this machine's host list.
+	for file in "$REQUIREMENTS_DIR"/*.txt "$REQUIREMENTS_DIR"/desktops/*.txt \
+		"$REQUIREMENTS_DIR/hosts/$(detect_host).txt"; do
+		[[ -f "$file" ]] || continue
 		# go.txt and cargo.txt hold Go modules and crates, not pacman packages.
 		case "$(basename "$file")" in go.txt | cargo.txt) continue ;; esac
 		sed 's/#.*//; s/[[:space:]]*$//; /^[[:space:]]*$/d' "$file"

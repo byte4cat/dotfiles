@@ -1,38 +1,17 @@
-# Required on every machine: Hyprland desktop, fonts, input method and media.
-# One package per line; text after "#" is ignored. Installed with pacman.
+# Required on every machine, whichever desktop is picked: session services,
+# fonts, input method, apps and media. Desktop-specific packages are in
+# desktops/. One package per line; text after "#" is ignored. Installed with pacman.
 
-# Hyprland session
-hyprland
-hyprlock
-hypridle
-uwsm
-xdg-desktop-portal-hyprland
+# Session services and login
 xdg-desktop-portal-gtk
-qt5-wayland
-qt6-wayland
-polkit-kde-agent
 power-profiles-daemon
 libpulse
 pavucontrol
 blueman
-
-# Shell UI and launchers
-quickshell
-swaync
-swayosd
-rofi
-matugen
-awww
-libnotify
-wofi
-wtype
+sddm
 
 # Desktop utilities
-cliphist
-wl-clipboard
-grim
-slurp
-satty
+libnotify
 brightnessctl
 playerctl
 fastfetch
@@ -72,6 +51,7 @@ libvdpau
 spotify-launcher
 spotify-player
 signal-desktop
+phonon-qt6-mpv
 
 # Input method
 fcitx5-rime

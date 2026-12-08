@@ -31,6 +31,19 @@ check_command() {
 }
 
 # -----------------------------
+# Host
+# -----------------------------
+# The hostname that picks per-host files: DOTFILES_HOST if set, else this
+# machine's name.
+detect_host() {
+    if [[ -n "${DOTFILES_HOST:-}" ]]; then
+        echo "$DOTFILES_HOST"
+        return
+    fi
+    uname -n
+}
+
+# -----------------------------
 # Safe Directory Navigation
 # -----------------------------
 cd_or_error() {
