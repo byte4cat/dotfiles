@@ -37,6 +37,9 @@ hl.config({
 	decoration = {
 		rounding = 5,
 		rounding_power = 2,
+		-- Keep the workspace behind a special workspace undimmed, so hidden
+		-- windows brought back with toggle_special stay see-through
+		dim_special = 0,
 		shadow = {
 			enabled = false,
 			range = 2,
