@@ -38,7 +38,7 @@ apply_wallpaper() {
 	# fails; take the first, as byte4work-waypaper-theme-switcher does.
 	matugen image "$DEFAULT_WALLPAPER" --quiet --source-color-index 0
 	if [[ -z "${WAYLAND_DISPLAY:-}" ]]; then
-		warn "No Wayland session; set the wallpaper after logging in to Hyprland."
+		warn "No Wayland session; the wallpaper is set when the desktop starts."
 		return 0
 	fi
 	pgrep -u "$UID" -x awww-daemon >/dev/null || setsid -f awww-daemon >/dev/null 2>&1

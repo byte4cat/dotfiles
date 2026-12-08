@@ -12,6 +12,8 @@ sddm
 
 # Desktop utilities
 libnotify
+# Generates the GTK and app colours from the wallpaper (every desktop)
+matugen
 brightnessctl
 playerctl
 fastfetch

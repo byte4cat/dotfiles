@@ -10,7 +10,6 @@ qt6-wayland
 quickshell
 swaync
 swayosd
-matugen
 awww
 wofi
 wtype
