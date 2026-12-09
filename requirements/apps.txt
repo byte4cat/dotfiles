@@ -22,6 +22,7 @@ fdupes
 flatpak
 flatseal
 fvm
+gallery-dl
 gamescope
 ghex
 gimp
