@@ -53,13 +53,19 @@ restart_process() {
 }
 
 restart_input_method() {
-	# The session starts fcitx5 as an XDG autostart unit; restarting the unit
-	# keeps systemd as its single owner.
-	if systemctl --user is-active --quiet "$FCITX_UNIT"; then
-		systemctl --user restart "$FCITX_UNIT" || fail "failed to restart $FCITX_UNIT"
+	# Sessions without the XDG autostart unit get a detached process instead.
+	if ! systemctl --user cat "$FCITX_UNIT" >/dev/null 2>&1; then
+		restart_process fcitx5 fcitx5 -d
 		return
 	fi
-	restart_process fcitx5 fcitx5 -d
+	# The unit is restarted even when it is inactive, so systemd owns fcitx5
+	# again. A stray fcitx5 outside the unit (e.g. from `fcitx5 -r`) is stopped
+	# first: it would take over the D-Bus name and leave the unit dead.
+	systemctl --user stop "$FCITX_UNIT" || fail "failed to stop $FCITX_UNIT"
+	stop_process fcitx5
+	systemctl --user start "$FCITX_UNIT" || fail "failed to start $FCITX_UNIT"
+	sleep "$START_CHECK_SECS"
+	is_running fcitx5 || fail "fcitx5 exited right after starting"
 }
 
 main() {
