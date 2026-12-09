@@ -60,7 +60,8 @@ Commands:
   pick-pair <group>    choose a saved pair by its landscape image in waypaper
                        and show both, even in pairing mode
   random <category>    set a random wallpaper from the category's folder
-  recall <category>    set the category's last wallpaper again
+  recall <category>    set the category's last wallpaper again, with the
+                       portrait wallpaper last shown with it (else its pair)
   recall-group <group> [fallback category]
                        recall the group's last used category; the fallback,
                        or else the group's first category, when none is known
@@ -132,6 +133,9 @@ state_file() { echo "$STATE_DIR/$1.toml"; }
 # last_category_file <group>: holds the name of the group's last used category
 last_category_file() { echo "$STATE_DIR/last-$1"; }
 portrait_state_file() { echo "$STATE_DIR/$1-portrait.toml"; }
+# shown_file <category>: "landscape<TAB>portrait" the monitors last showed
+# while the category was on screen; see remember_shown
+shown_file() { echo "$STATE_DIR/$1-shown.tsv"; }
 category_group() { category_field "$1" 1; }
 category_label() { category_field "$1" 2; }
 category_folder() { category_field "$1" 3; }
@@ -268,6 +272,44 @@ follow_landscape() {
 	set_image "$portrait" "$outputs"
 }
 
+# remember_shown <portraits shown>: record what the landscape and portrait
+# monitors show now under the category of the landscape image, before a
+# command replaces it, so recalling that category brings both back.
+# The argument is what shown_portraits printed.
+remember_shown() {
+	local line monitor landscape category
+	line="${1%%$'\n'*}"
+	[[ -n "$line" ]] || return 0
+	monitor=$(single_landscape_monitor)
+	[[ -n "$monitor" ]] || return 0
+	landscape=$(shown_on "$monitor")
+	[[ -n "$landscape" ]] || return 0
+	category=$(category_of "$landscape")
+	[[ -n "$category" ]] || return 0
+	mkdir -p "$STATE_DIR"
+	printf '%s\t%s\n' "$(canonical "$landscape")" "$(canonical "${line#*$'\t'}")" >"$(shown_file "$category")"
+}
+
+# restore_portrait <category> <landscape image>: after a recalled landscape
+# image went to every monitor, put back the portrait image last shown with it,
+# else its paired one; with neither, the landscape image stays everywhere.
+# Pairing mode does not apply: recall brings back an earlier state instead of
+# choosing a new image.
+restore_portrait() {
+	local outputs landscape portrait="" file
+	outputs=$(joined_outputs portrait)
+	[[ -n "$outputs" ]] || return 0
+	file=$(shown_file "$1")
+	if [[ -f "$file" ]]; then
+		IFS=$'\t' read -r landscape portrait <"$file" || true # empty file
+		[[ "$landscape" == "$(canonical "$2")" ]] || portrait=""
+		[[ -z "$portrait" ]] || portrait=$(expand_home "$portrait")
+	fi
+	[[ -n "$portrait" && -f "$portrait" ]] || portrait=$(portrait_for "$2")
+	[[ -n "$portrait" && -f "$portrait" ]] || return 0
+	set_image "$portrait" "$outputs"
+}
+
 # category_of <image>: print the category whose folder holds the image,
 # nothing when none does
 category_of() {
@@ -330,6 +372,7 @@ cmd_random() {
 	state=$(state_file "$1")
 	mkdir -p "$STATE_DIR"
 	portraits=$(shown_portraits)
+	remember_shown "$portraits"
 	waypaper --state-file "$state" --random --folder "$(category_folder "$1")"
 	follow_landscape "$(saved_wallpaper "$state")" "$portraits"
 	remember_category "$1"
@@ -337,7 +380,7 @@ cmd_random() {
 
 cmd_recall() {
 	require_category "$1"
-	local wallpaper portraits
+	local wallpaper
 	wallpaper=$(saved_wallpaper "$(state_file "$1")")
 	if [[ -z "$wallpaper" || ! -f "$wallpaper" ]]; then
 		log_error "no saved $1 wallpaper at '$wallpaper', using a fallback"
@@ -347,9 +390,9 @@ cmd_recall() {
 		fi
 		[[ -n "$wallpaper" ]] || die "no image found for $1 in $(category_folder "$1")"
 	fi
-	portraits=$(shown_portraits)
+	remember_shown "$(shown_portraits)"
 	set_image "$wallpaper"
-	follow_landscape "$wallpaper" "$portraits"
+	restore_portrait "$1" "$wallpaper"
 	remember_category "$1"
 }
 
@@ -410,6 +453,7 @@ cmd_pick() {
 	state=$(state_file "$1")
 	mkdir -p "$STATE_DIR"
 	portraits=$(shown_portraits)
+	remember_shown "$portraits"
 	# With a portrait monitor connected, the window opens with the landscape
 	# monitor selected, so browsing images leaves the portrait monitors alone
 	monitor=$(single_landscape_monitor)
@@ -465,6 +509,7 @@ cmd_pick_pair() {
 		return 0
 	fi
 
+	remember_shown "$(shown_portraits)"
 	# A fresh state file, so an image saved earlier is not taken for a choice
 	rm -f "$state"
 	waypaper --state-file "$state" --folder "$view"
