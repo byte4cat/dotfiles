@@ -1,0 +1,54 @@
+#compdef byte4work-wallpaper
+
+# Categories come from `byte4work-wallpaper list`, so the script's table and
+# the private categories file stay the only places they are defined.
+_byte4work-wallpaper_categories() {
+	local -a categories
+	local name group label rest
+	byte4work-wallpaper list 2>/dev/null | while read -r name group label rest; do
+		categories+=("$name:$label ($group)  $rest")
+	done
+	_describe -t categories 'category' categories
+}
+
+_byte4work-wallpaper() {
+	local -a commands=(
+		'menu:list what can be done with a group of categories'
+		'pick:choose a wallpaper in waypaper, then update the colors'
+		'portrait:choose a wallpaper for the portrait monitor only'
+		'pick-pair:choose a saved pair by its landscape image'
+		'random:set a random wallpaper from a category'
+		'recall:set the last wallpaper of a category again'
+		'recall-group:recall the last used category of a group'
+		'start:rotate a category every 3 minutes'
+		'stop:stop the rotation'
+		'reset:stop the rotation and recall the default wallpaper'
+		'status:show which category rotates and if pairing mode is on'
+		'pair:save or remove the pair of the landscape wallpaper shown'
+		'pairing:keep the portrait wallpaper while matching pairs by hand'
+		'list:list the categories'
+	)
+
+	if ((CURRENT == 2)); then
+		_describe -t commands 'command' commands
+		return
+	fi
+
+	case "$words[2]" in
+	menu | recall-group | pick-pair)
+		((CURRENT == 3)) && _values 'group' 'sfw[safe for work]' 'nsfw[not safe for work]'
+		[[ "$words[2]" == recall-group ]] && ((CURRENT == 4)) && _byte4work-wallpaper_categories
+		;;
+	pick | portrait | random | recall | start)
+		((CURRENT == 3)) && _byte4work-wallpaper_categories
+		;;
+	pair)
+		((CURRENT == 3)) && _values 'action' 'save[pair the wallpapers shown]' 'remove[remove the pair of the landscape wallpaper]'
+		;;
+	pairing)
+		((CURRENT == 3)) && _values 'mode' 'on[keep the portrait wallpaper]' 'off[portrait follows its pair]' 'toggle[switch on or off]'
+		;;
+	esac
+}
+
+_byte4work-wallpaper "$@"

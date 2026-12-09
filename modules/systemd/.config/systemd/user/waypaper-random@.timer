@@ -1,0 +1,10 @@
+[Unit]
+Description=Change to a random %i wallpaper every 3 minutes
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=3min
+Persistent=false
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,703 @@
+#!/usr/bin/env bash
+#
+# Pick, rotate and recall wallpapers per category. Each category keeps its own
+# waypaper state file, so its last folder and wallpaper never mix with another.
+#
+# Categories belong to a group: sfw or nsfw. `menu <group>` lists everything
+# that can be done with the group's categories (Super+W opens sfw,
+# Super+Shift+W nsfw). Only the default category is defined here; the rest
+# come from EXTRA_CATEGORIES_FILE in the private repo.
+#
+# A wallpaper goes to every monitor. Afterwards a portrait image can be picked
+# for the portrait monitor alone, and the two saved as a pair: whenever the
+# landscape image is set again, by hand or by the rotation, the portrait one
+# follows. A portrait image may be paired with several landscape ones.
+# While pairing mode is on, the portrait image stays put, so both sides can be
+# changed freely until the pair is saved.
+# Run with no arguments for usage.
+
+set -euo pipefail
+
+# shellcheck source=../../lib/byte4work/menu.sh
+source "$HOME/.local/lib/byte4work/menu.sh"
+# shellcheck source=../../lib/byte4work/log.sh
+source "$HOME/.local/lib/byte4work/log.sh"
+
+readonly STATE_DIR="$HOME/.local/state/waypaper"
+readonly TIMER_PREFIX="waypaper-random@"
+# Stowed from the private repo, so pairs are versioned with the images.
+# One "landscape<TAB>portrait" line per pair, paths starting with ~/; each
+# landscape image appears at most once.
+readonly PAIRS_FILE="$HOME/.local/private/wallpapers/pairs.tsv"
+# Present while pairing mode is on; kept in the state directory so it lasts
+# across restarts.
+readonly PAIRING_FLAG="$STATE_DIR/pairing"
+# Categories kept outside this repo, one per line in the CATEGORIES format
+# below; paths may start with ~/ and lines starting with # are skipped.
+readonly EXTRA_CATEGORIES_FILE="$HOME/.local/private/byte4work/wallpaper-categories"
+readonly CATEGORY_GROUPS=(sfw nsfw)
+
+# name|group|label|folder|portrait folder|fallback
+# folder: landscape images (an h folder); portrait folder: portrait ones (a v
+# folder), where `portrait` picks from. The portrait folder may be
+# empty or missing until images are added; portrait items stay hidden till then.
+# fallback: image used when the state file has no usable wallpaper; empty
+# means a random image from the folder.
+CATEGORIES=(
+	"default|sfw|Default|$HOME/.local/share/wallpapers/h|$HOME/.local/share/wallpapers/v|$HOME/.local/share/wallpapers/h/astronaut-cyberpunk.png"
+)
+
+usage() {
+	cat <<EOF
+Usage: $(basename "$0") <command> [argument]
+
+Commands:
+  menu <group>         list what can be done with the group's categories
+                       (groups: ${CATEGORY_GROUPS[*]})
+  pick <category>      choose a wallpaper in waypaper for every monitor, then
+                       update the colors
+  portrait <category>  choose a portrait wallpaper for the portrait monitor only
+  pick-pair <group>    choose a saved pair by its landscape image in waypaper
+                       and show both, even in pairing mode
+  random <category>    set a random wallpaper from the category's folder
+  recall <category>    set the category's last wallpaper again
+  recall-group <group> [fallback category]
+                       recall the group's last used category; the fallback,
+                       or else the group's first category, when none is known
+  start <category>     change to a random wallpaper every 3 minutes; stops any
+                       other category's rotation first
+  stop                 stop the rotation
+  reset                stop the rotation and recall the default wallpaper
+  status               show which category rotates and if pairing mode is on
+  pair save            pair the landscape wallpaper with the portrait one shown;
+                       replaces the landscape wallpaper's earlier pair
+  pair remove          remove the pair of the landscape wallpaper shown
+  pairing on|off|toggle
+                       while on, a new landscape wallpaper leaves the portrait
+                       one as it is, so the two can be matched by hand
+  list                 list the categories and their folders
+
+Categories:
+EOF
+	cmd_list | sed 's/^/  /'
+}
+
+die() {
+	log_error "$*"
+	exit 1
+}
+
+expand_home() { echo "${1/#\~/$HOME}"; }
+
+# load_extra_categories: append the valid lines of EXTRA_CATEGORIES_FILE to
+# CATEGORIES, with ~ expanded in every field
+load_extra_categories() {
+	[[ -f "$EXTRA_CATEGORIES_FILE" ]] || return 0
+	local line fields i group known
+	while IFS= read -r line; do
+		[[ -n "$line" && "$line" != \#* ]] || continue
+		IFS='|' read -ra fields <<<"$line"
+		group="${fields[1]:-}"
+		known=""
+		for i in "${CATEGORY_GROUPS[@]}"; do
+			[[ "$i" == "$group" ]] && known=1
+		done
+		if [[ -z "${fields[0]:-}" || -z "$known" || -z "${fields[3]:-}" ]]; then
+			log_error "skipping invalid category line in $EXTRA_CATEGORIES_FILE: $line"
+			continue
+		fi
+		for i in "${!fields[@]}"; do
+			fields[i]=$(expand_home "${fields[i]}")
+		done
+		CATEGORIES+=("$(
+			IFS='|'
+			echo "${fields[*]}"
+		)")
+	done <"$EXTRA_CATEGORIES_FILE"
+}
+
+# category_field <name> <index>: print one field of a category's table row
+category_field() {
+	local row fields
+	for row in "${CATEGORIES[@]}"; do
+		[[ "${row%%|*}" == "$1" ]] || continue
+		IFS='|' read -ra fields <<<"$row"
+		echo "${fields[$2]:-}"
+		return 0
+	done
+	die "unknown category '$1' (see: $(basename "$0") list)"
+}
+
+state_file() { echo "$STATE_DIR/$1.toml"; }
+# last_category_file <group>: holds the name of the group's last used category
+last_category_file() { echo "$STATE_DIR/last-$1"; }
+portrait_state_file() { echo "$STATE_DIR/$1-portrait.toml"; }
+category_group() { category_field "$1" 1; }
+category_label() { category_field "$1" 2; }
+category_folder() { category_field "$1" 3; }
+category_portrait_folder() { category_field "$1" 4; }
+category_fallback() { category_field "$1" 5; }
+
+require_category() {
+	[[ -n "${1:-}" ]] || die "missing category (see: $(basename "$0") list)"
+	category_field "$1" 0 >/dev/null
+}
+
+require_group() {
+	local group
+	for group in "${CATEGORY_GROUPS[@]}"; do
+		[[ "$group" == "${1:-}" ]] && return 0
+	done
+	die "unknown group '${1:-}' (groups: ${CATEGORY_GROUPS[*]})"
+}
+
+# has_images <folder>: return 0 when the folder holds at least one file
+has_images() {
+	[[ -n "$1" && -d "$1" ]] || return 1
+	[[ -n "$(find -L "$1" -maxdepth 1 -type f -print -quit)" ]]
+}
+
+# categories_in <group> [portrait]: print the group's category names. With
+# "portrait", only those that have portrait images.
+categories_in() {
+	local row name
+	for row in "${CATEGORIES[@]}"; do
+		name="${row%%|*}"
+		[[ "$(category_group "$name")" == "$1" ]] || continue
+		[[ "${2:-}" != portrait ]] || has_images "$(category_portrait_folder "$name")" || continue
+		echo "$name"
+	done
+}
+
+# saved_wallpaper <state file>: print the wallpaper path the state file holds,
+# with ~ expanded; prints nothing when there is no state file yet
+saved_wallpaper() {
+	[[ -f "$1" ]] || return 0
+	local path
+	path=$(sed -n 's/^wallpaper = //p' "$1" | head -n 1 | tr -d '"')
+	expand_home "$path"
+}
+
+# canonical <path>: print the path as ~/.local/.../wallpapers/<file>.
+# awww reports the target of the stow symlink (inside the dotfiles repo),
+# waypaper the link itself; both must compare equal.
+canonical() {
+	local dir
+	for dir in .local/private/wallpapers .local/share/wallpapers; do
+		if [[ "$1" == */"$dir"/* ]]; then
+			# shellcheck disable=SC2088 # a literal ~ is the stored form
+			echo "~/$dir/${1#*/"$dir"/}"
+			return 0
+		fi
+	done
+	echo "${1/#"$HOME"/\~}"
+}
+
+# outputs_facing <landscape|portrait>: print the monitors in that orientation.
+# awww reports each size after rotation, so a rotated monitor shows as taller.
+outputs_facing() {
+	local name width height orientation
+	awww query | sed -n 's/^[: ]*\([^:]*\): \([0-9]*\)x\([0-9]*\),.*/\1 \2 \3/p' |
+		while read -r name width height; do
+			orientation=landscape
+			((height > width)) && orientation=portrait
+			[[ "$orientation" == "$1" ]] && echo "$name"
+		done || true # no monitor in that orientation is not an error
+}
+
+# shown_on <monitor>: print the image the monitor displays, empty for a color
+shown_on() {
+	awww query | sed -n "s/^[: ]*$1: .*image: //p"
+}
+
+# set_image <image> [monitors]: monitors is a comma-separated list; empty
+# means every monitor
+set_image() {
+	if [[ -z "${2:-}" ]]; then
+		awww img "$1" --transition-type random
+	else
+		awww img "$1" --outputs "$2" --transition-type random
+	fi
+}
+
+joined_outputs() { outputs_facing "$1" | paste -sd, -; }
+
+random_image_in() {
+	find -L "$1" -maxdepth 1 -type f | shuf -n 1
+}
+
+# portrait_for <landscape image>: print the portrait image paired with it
+portrait_for() {
+	[[ -f "$PAIRS_FILE" ]] || return 0
+	local portrait
+	portrait=$(awk -F'\t' -v key="$(canonical "$1")" '$1 == key { print $2; exit }' "$PAIRS_FILE")
+	[[ -n "$portrait" ]] && expand_home "$portrait"
+	return 0
+}
+
+pairing_on() { [[ -f "$PAIRING_FLAG" ]]; }
+
+# shown_portraits: print "<monitor><TAB><image>" for each portrait monitor
+# that shows an image
+shown_portraits() {
+	local output image
+	for output in $(outputs_facing portrait); do
+		image=$(shown_on "$output")
+		[[ -n "$image" ]] && printf '%s\t%s\n' "$output" "$image"
+	done
+	return 0
+}
+
+# follow_landscape <image> <portraits before>: after a landscape image went to
+# every monitor, put its paired portrait image on the portrait monitors. In
+# pairing mode, put back what they showed before instead (the second argument,
+# as shown_portraits printed it before the change).
+follow_landscape() {
+	local portrait outputs output image
+	if pairing_on; then
+		while IFS=$'\t' read -r output image; do
+			[[ -n "$output" ]] && set_image "$image" "$output"
+		done <<<"$2"
+		return 0
+	fi
+	portrait=$(portrait_for "$1")
+	[[ -n "$portrait" ]] || return 0
+	outputs=$(joined_outputs portrait)
+	[[ -n "$outputs" ]] || return 0
+	[[ -f "$portrait" ]] || die "paired image is missing: $portrait"
+	set_image "$portrait" "$outputs"
+}
+
+# category_of <image>: print the category whose folder holds the image,
+# nothing when none does
+category_of() {
+	local row name image
+	image=$(canonical "$1")
+	for row in "${CATEGORIES[@]}"; do
+		name="${row%%|*}"
+		if [[ "$(canonical "$(category_folder "$name")/${1##*/}")" == "$image" ]]; then
+			echo "$name"
+			return 0
+		fi
+	done
+}
+
+# paired_landscapes_in <group>: print the landscape images of the saved pairs
+# that belong to the group's categories and still exist
+paired_landscapes_in() {
+	[[ -f "$PAIRS_FILE" ]] || return 0
+	local landscape _ category
+	while IFS=$'\t' read -r landscape _; do
+		landscape=$(expand_home "$landscape")
+		[[ -f "$landscape" ]] || continue
+		category=$(category_of "$landscape")
+		[[ -n "$category" && "$(category_group "$category")" == "$1" ]] && echo "$landscape"
+	done <"$PAIRS_FILE"
+	return 0
+}
+
+# set_saved_wallpaper <state file> <image>: record the image as the one the
+# category shows, so recall finds it
+set_saved_wallpaper() {
+	local image
+	image=$(canonical "$2")
+	if grep -q '^wallpaper =' "$1" 2>/dev/null; then
+		sed -i "s#^wallpaper = .*#wallpaper = $image#" "$1"
+	else
+		printf '[State]\nwallpaper = %s\n' "$image" >>"$1"
+	fi
+}
+
+cmd_list() {
+	local row fields portrait
+	for row in "${CATEGORIES[@]}"; do
+		IFS='|' read -ra fields <<<"$row"
+		portrait=""
+		[[ -n "${fields[4]:-}" ]] && portrait="  portrait: ${fields[4]}"
+		printf '%-11s %-5s %-13s %s%s\n' "${fields[0]}" "${fields[1]}" "${fields[2]}" "${fields[3]}" "$portrait"
+	done
+}
+
+# remember_category <category>: record it as its group's last used category
+remember_category() {
+	mkdir -p "$STATE_DIR"
+	echo "$1" >"$(last_category_file "$(category_group "$1")")"
+}
+
+cmd_random() {
+	require_category "$1"
+	local state portraits
+	state=$(state_file "$1")
+	mkdir -p "$STATE_DIR"
+	portraits=$(shown_portraits)
+	waypaper --state-file "$state" --random --folder "$(category_folder "$1")"
+	follow_landscape "$(saved_wallpaper "$state")" "$portraits"
+	remember_category "$1"
+}
+
+cmd_recall() {
+	require_category "$1"
+	local wallpaper portraits
+	wallpaper=$(saved_wallpaper "$(state_file "$1")")
+	if [[ -z "$wallpaper" || ! -f "$wallpaper" ]]; then
+		log_error "no saved $1 wallpaper at '$wallpaper', using a fallback"
+		wallpaper=$(category_fallback "$1")
+		if [[ -z "$wallpaper" || ! -f "$wallpaper" ]]; then
+			wallpaper=$(random_image_in "$(category_folder "$1")")
+		fi
+		[[ -n "$wallpaper" ]] || die "no image found for $1 in $(category_folder "$1")"
+	fi
+	portraits=$(shown_portraits)
+	set_image "$wallpaper"
+	follow_landscape "$wallpaper" "$portraits"
+	remember_category "$1"
+}
+
+# choose_category <group> [portrait]: print one of the group's categories,
+# asking with a menu when there are several; prints nothing when the menu
+# is cancelled. With "portrait", only categories that have portrait images.
+choose_category() {
+	local names=() labels=() name
+	while IFS= read -r name; do
+		names+=("$name")
+		labels+=("$(category_label "$name")")
+	done < <(categories_in "$1" "${2:-}")
+
+	((${#names[@]} > 0)) || die "no ${2:-} category in group $1 (see: $(basename "$0") list)"
+	if ((${#names[@]} == 1)); then
+		echo "${names[0]}"
+		return 0
+	fi
+
+	local choice i
+	# An empty choice means the menu was cancelled
+	choice=$(printf '%s\n' "${labels[@]}" | menu "Category…") || true
+	for i in "${!labels[@]}"; do
+		[[ "${labels[$i]}" == "$choice" ]] && echo "${names[$i]}" && return 0
+	done
+	return 0
+}
+
+cmd_pick() {
+	require_category "$1"
+	local state before after portraits
+	state=$(state_file "$1")
+	mkdir -p "$STATE_DIR"
+	before=$(saved_wallpaper "$state")
+	portraits=$(shown_portraits)
+	waypaper --state-file "$state" --folder "$(category_folder "$1")"
+	after=$(saved_wallpaper "$state")
+
+	if [[ -z "$after" ]]; then
+		notify-send "Theme" "No wallpaper saved for $1." -t 2000
+		return 0
+	fi
+	# waypaper sets the image on every monitor even when it did not change,
+	# so the portrait monitors need their image back either way
+	follow_landscape "$after" "$portraits"
+	remember_category "$1"
+	if [[ "$before" == "$after" ]]; then
+		notify-send "Theme" "No wallpaper change detected."
+		return 0
+	fi
+
+	matugen image "$after" --quiet --source-color-index 0
+	notify-send "Theme" "Sync successful!" -i "$after" -t 1500
+	log_info "colors updated for $after"
+}
+
+# cmd_pick_pair <group>: waypaper shows the landscape image of every saved
+# pair in the group, through links in a folder of their own; the chosen one
+# goes to every monitor and its portrait image to the portrait monitors.
+cmd_pick_pair() {
+	require_group "$1"
+	local view state landscape link count=0
+	view="$STATE_DIR/pair-view-$1"
+	state="$view.toml"
+	rm -rf -- "${view:?}"
+	mkdir -p "$view"
+	while IFS= read -r landscape; do
+		link="$view/${landscape##*/}"
+		# Two folders may hold images of the same name
+		[[ -e "$link" ]] && link="$view/$(basename "$(dirname "$landscape")")-${landscape##*/}"
+		ln -s "$landscape" "$link"
+		count=$((count + 1))
+	done < <(paired_landscapes_in "$1")
+	if ((count == 0)); then
+		notify-send "Wallpaper" "No saved pairs in $1." -t 2000
+		return 0
+	fi
+
+	# A fresh state file, so an image saved earlier is not taken for a choice
+	rm -f "$state"
+	waypaper --state-file "$state" --folder "$view"
+	link=$(saved_wallpaper "$state")
+	if [[ "$link" != "$view"/* || ! -L "$link" ]]; then
+		log_info "pick-pair cancelled"
+		return 0
+	fi
+	# One level only: the link holds the path the pairs file names
+	landscape=$(readlink "$link")
+
+	local portrait outputs category
+	portrait=$(portrait_for "$landscape")
+	outputs=$(joined_outputs portrait)
+	[[ -f "$portrait" ]] || die "paired image is missing: $portrait"
+	[[ -n "$outputs" ]] && set_image "$portrait" "$outputs"
+	category=$(category_of "$landscape")
+	set_saved_wallpaper "$(state_file "$category")" "$landscape"
+	remember_category "$category"
+
+	matugen image "$landscape" --quiet --source-color-index 0
+	notify-send "Wallpaper" "Pair set." -i "$landscape" -t 1500
+	log_info "pair set: $(canonical "$landscape")"
+}
+
+# preselect_monitor <state file> <monitor> <shown image>: rewrite the state
+# file so the waypaper window opens with the monitor already selected.
+# waypaper --monitor cannot be used for this: without --wallpaper it sets a
+# random image and exits instead of opening the window (waypaper 2.9).
+# The window preselects the last entry of `monitors`; `wallpaper` needs one
+# entry per monitor, so it holds the image the monitor shows now.
+preselect_monitor() {
+	printf '[State]\nmonitors = %s\nwallpaper = %s\n' "$2" "$(canonical "$3")" >"$1"
+}
+
+cmd_portrait() {
+	require_category "$1"
+	local folder monitor state before after
+	folder=$(category_portrait_folder "$1")
+	has_images "$folder" || die "category $1 has no portrait images in '$folder'"
+	monitor=$(outputs_facing portrait | head -n 1)
+	[[ -n "$monitor" ]] || die "no portrait monitor connected"
+
+	mkdir -p "$STATE_DIR"
+	state=$(portrait_state_file "$1")
+	before=$(shown_on "$monitor")
+	# A monitor showing a color has no image to list; the window then opens
+	# with its usual default and the monitor has to be chosen by hand
+	[[ -n "$before" ]] && preselect_monitor "$state" "$monitor" "$before"
+	waypaper --state-file "$state" --folder "$folder"
+	after=$(shown_on "$monitor")
+
+	if [[ -z "$after" || "$before" == "$after" ]]; then
+		notify-send "Wallpaper" "No portrait wallpaper change detected."
+		return 0
+	fi
+	notify-send "Wallpaper" "Portrait wallpaper set." -i "$after" -t 1500
+}
+
+# write_pairs: replace the pairs file with stdin. Writing through the existing
+# file keeps the stow symlink, so the change lands in the private repo.
+write_pairs() {
+	local tmp
+	tmp=$(mktemp)
+	cat >"$tmp"
+	cat "$tmp" >"$PAIRS_FILE"
+	rm -f "$tmp"
+}
+
+cmd_pair_save() {
+	local landscape_output portrait_output landscape portrait
+	landscape_output=$(outputs_facing landscape | head -n 1)
+	portrait_output=$(outputs_facing portrait | head -n 1)
+	[[ -n "$landscape_output" && -n "$portrait_output" ]] ||
+		die "pairing needs a landscape and a portrait monitor"
+
+	landscape=$(canonical "$(shown_on "$landscape_output")")
+	portrait=$(canonical "$(shown_on "$portrait_output")")
+	if [[ -z "$landscape" || -z "$portrait" || "$landscape" == "$portrait" ]]; then
+		notify-send "Wallpaper" "Pick a portrait wallpaper first." -t 2000
+		return 1
+	fi
+
+	# A landscape image has one pair at most; a portrait image may have several
+	touch "$PAIRS_FILE"
+	{
+		awk -F'\t' -v l="$landscape" '$1 != l' "$PAIRS_FILE"
+		printf '%s\t%s\n' "$landscape" "$portrait"
+	} | write_pairs
+	log_info "paired $landscape with $portrait"
+	notify-send "Wallpaper" "Pair saved." -t 1500
+}
+
+cmd_pair_remove() {
+	local landscape_output landscape before
+	landscape_output=$(outputs_facing landscape | head -n 1)
+	[[ -n "$landscape_output" ]] || die "no landscape monitor connected"
+	landscape=$(canonical "$(shown_on "$landscape_output")")
+	[[ -f "$PAIRS_FILE" ]] || touch "$PAIRS_FILE"
+	before=$(wc -l <"$PAIRS_FILE")
+
+	awk -F'\t' -v l="$landscape" '$1 != l' "$PAIRS_FILE" | write_pairs
+
+	if (($(wc -l <"$PAIRS_FILE") == before)); then
+		notify-send "Wallpaper" "The landscape wallpaper shown is not paired." -t 2000
+		return 0
+	fi
+	log_info "removed the pair of $landscape"
+	notify-send "Wallpaper" "Pair removed." -t 1500
+}
+
+cmd_pair() {
+	case "${1:-}" in
+	save) cmd_pair_save ;;
+	remove) cmd_pair_remove ;;
+	*) die "usage: $(basename "$0") pair save|remove" ;;
+	esac
+}
+
+cmd_pairing_on() {
+	mkdir -p "$STATE_DIR"
+	touch "$PAIRING_FLAG"
+	log_info "pairing mode on"
+	notify-send "Wallpaper" "Pairing mode on: the portrait wallpaper stays put." -t 2000
+}
+
+cmd_pairing_off() {
+	rm -f "$PAIRING_FLAG"
+	log_info "pairing mode off"
+	notify-send "Wallpaper" "Pairing mode off: portrait wallpapers follow their pairs." -t 2000
+}
+
+cmd_pairing() {
+	case "${1:-}" in
+	on) cmd_pairing_on ;;
+	off) cmd_pairing_off ;;
+	toggle) if pairing_on; then cmd_pairing_off; else cmd_pairing_on; fi ;;
+	*) die "usage: $(basename "$0") pairing on|off|toggle" ;;
+	esac
+}
+
+cmd_stop() {
+	# Stop the services too: a change still in progress would otherwise
+	# replace the wallpaper set right after this
+	systemctl --user stop "${TIMER_PREFIX}*.timer" "${TIMER_PREFIX}*.service"
+}
+
+cmd_start() {
+	require_category "$1"
+	cmd_stop
+	systemctl --user start "${TIMER_PREFIX}$1.timer"
+}
+
+cmd_recall_group() {
+	require_group "$1"
+	local last name category="" names=()
+	mapfile -t names < <(categories_in "$1")
+	last=$(cat "$(last_category_file "$1")" 2>/dev/null) || true # none yet
+	# The file may name a category since removed or moved to another group
+	for name in "${names[@]}"; do
+		[[ "$name" == "$last" ]] && category="$name"
+	done
+	[[ -n "$category" ]] || category="${2:-${names[0]:-}}"
+	require_category "$category"
+	cmd_recall "$category"
+}
+
+cmd_reset() {
+	cmd_stop
+	cmd_recall default
+}
+
+# rotating_categories: print the categories whose rotation timer is active
+rotating_categories() {
+	systemctl --user list-units "${TIMER_PREFIX}*.timer" --state=active --plain --no-legend |
+		sed -n "s/^${TIMER_PREFIX}\([^.]*\)\.timer.*/\1/p"
+}
+
+cmd_status() {
+	local units
+	units=$(rotating_categories)
+	if [[ -z "$units" ]]; then
+		echo "not rotating"
+	else
+		echo "rotating: $units"
+	fi
+	if pairing_on; then
+		echo "pairing mode: on"
+	else
+		echo "pairing mode: off"
+	fi
+}
+
+# run_in_group <command> <group> [portrait]: ask for one of the group's
+# categories, then run the command on it
+run_in_group() {
+	local category
+	category=$(choose_category "$2" "${3:-}")
+	if [[ -z "$category" ]]; then
+		log_info "$1 cancelled"
+		return 0
+	fi
+	"cmd_$1" "$category"
+}
+
+# cmd_menu <group>: list the actions for the group and run the chosen one.
+# Each action is "<label>|<function> [args…]"; args are single words.
+cmd_menu() {
+	require_group "$1"
+	local actions=() name rotating
+	while IFS= read -r name; do
+		actions+=("Pick: $(category_label "$name")…|cmd_pick $name")
+	done < <(categories_in "$1")
+
+	if [[ -n "$(categories_in "$1" portrait)" ]]; then
+		actions+=("Pick Portrait…|run_in_group portrait $1 portrait")
+		[[ -n "$(paired_landscapes_in "$1")" ]] && actions+=("Pick Pair…|cmd_pick_pair $1")
+		if pairing_on; then
+			actions+=("Pairing Mode: Turn Off|cmd_pairing off")
+		else
+			actions+=("Pairing Mode: Turn On|cmd_pairing on")
+		fi
+		actions+=("Save Pair|cmd_pair save" "Remove Pair|cmd_pair remove")
+	fi
+
+	actions+=("Recall Last…|run_in_group recall $1" "Start Rotation…|run_in_group start $1")
+	rotating=$(rotating_categories | paste -sd, -)
+	[[ -n "$rotating" ]] && actions+=("Stop Rotation ($rotating)|cmd_stop")
+	actions+=("Reset to Default|cmd_reset")
+
+	local choice entry target=()
+	choice=$(for entry in "${actions[@]}"; do echo "${entry%%|*}"; done | menu "Wallpaper ($1)…") || true
+	[[ -n "$choice" ]] || return 0
+	for entry in "${actions[@]}"; do
+		[[ "${entry%%|*}" == "$choice" ]] || continue
+		log_info "menu $1: $choice"
+		# Split on spaces on purpose: the arguments are single words
+		read -ra target <<<"${entry#*|}"
+		"${target[@]}"
+		return
+	done
+}
+
+main() {
+	load_extra_categories
+	readonly CATEGORIES
+
+	local command="${1:-}"
+	shift || true # no command is handled by the usage branch below
+	case "$command" in
+	menu) cmd_menu "${1:-}" ;;
+	pick) cmd_pick "${1:-}" ;;
+	pick-pair) cmd_pick_pair "${1:-}" ;;
+	portrait) cmd_portrait "${1:-}" ;;
+	random) cmd_random "${1:-}" ;;
+	recall) cmd_recall "${1:-}" ;;
+	recall-group) cmd_recall_group "${1:-}" "${2:-}" ;;
+	start) cmd_start "${1:-}" ;;
+	stop) cmd_stop ;;
+	reset) cmd_reset ;;
+	status) cmd_status ;;
+	pair) cmd_pair "${1:-}" ;;
+	pairing) cmd_pairing "${1:-}" ;;
+	list) cmd_list ;;
+	-h | --help | help) usage ;;
+	*)
+		usage >&2
+		exit 1
+		;;
+	esac
+}
+
+main "$@"

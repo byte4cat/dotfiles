@@ -28,7 +28,7 @@ exec_always gsettings set org.gnome.desktop.interface gtk-theme 'adw-gtk3-dark'
 exec_always gsettings set org.gnome.desktop.interface font-name 'sans-serif 11'
 
 
-exec awww img ~/.local/share/wallpapers/wp14362312-linux-minimalist-wallpapers.jpg
+exec awww img ~/.local/share/wallpapers/h/wp14362312-linux-minimalist-wallpapers.jpg
 exec --no-startup-id signal-desktop
 exec --no-startup-id vesktop
 
@@ -249,7 +249,7 @@ bindsym $mainMod+g layout tabbed
 # --- 快速選單 ---
 bindsym $mainMod+c exec PATH=$my_path byte4work-walker-quick-menu
 bindsym $mainMod+$secMod+c exec PATH=$my_path byte4work-walker-clipboard
-bindsym $mainMod+w exec PATH=$my_path byte4work-waypaper-selector; exec swaymsg focus
+bindsym $mainMod+w exec PATH=$my_path byte4work-wallpaper menu sfw; exec swaymsg focus
 bindsym $mainMod+Shift+b exec PATH=$my_path byte4work-babycam
 
 # --- Screenshot ---

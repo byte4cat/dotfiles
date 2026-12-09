@@ -34,7 +34,7 @@ hl.bind(mainMod .. " + SHIFT + N", hl.dsp.exec_cmd("swaync-client -t"))
 -- 快捷選單與附加功能
 hl.bind(mainMod .. " + C", hl.dsp.exec_cmd(myEnv.quickMenuCmd))
 
-hl.bind(mainMod .. " + W", hl.dsp.exec_cmd("byte4work-waypaper-theme-switcher"))
+hl.bind(mainMod .. " + W", hl.dsp.exec_cmd("byte4work-wallpaper menu sfw"))
 hl.bind(mainMod .. " + SHIFT + B", hl.dsp.exec_cmd("byte4work-babycam"))
 hl.bind(mainMod .. " + SHIFT + P", function()
 	helper.scripts.toggle_pin_float()

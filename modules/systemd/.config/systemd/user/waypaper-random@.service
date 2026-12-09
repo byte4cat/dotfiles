@@ -1,0 +1,6 @@
+[Unit]
+Description=Change to a random %i wallpaper
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/wayland/byte4work-wallpaper random %i

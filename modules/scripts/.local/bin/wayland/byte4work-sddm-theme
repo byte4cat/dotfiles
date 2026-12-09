@@ -9,7 +9,7 @@ set -euo pipefail
 
 readonly THEME=sddm-astronaut-theme
 readonly THEME_DIR="/usr/share/sddm/themes/$THEME"
-readonly WALLPAPER_DIR="$HOME/.local/share/wallpapers"
+readonly WALLPAPER_DIR="$HOME/.local/share/wallpapers/h"
 readonly STATE_FILE="$HOME/.local/state/waypaper/default.toml"
 
 # shellcheck source=../../lib/byte4work/menu.sh
@@ -84,7 +84,7 @@ wallpaper_for() {
 }
 
 # set_default_wallpaper <file>: record it where Super+Z and waypaper read it,
-# show it, and regenerate the colours, as byte4work-waypaper-theme-switcher does.
+# show it, and regenerate the colours, as byte4work-wallpaper pick does.
 set_default_wallpaper() {
 	local file="$1"
 	mkdir -p "$(dirname "$STATE_FILE")"

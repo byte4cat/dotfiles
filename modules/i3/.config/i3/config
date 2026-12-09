@@ -49,7 +49,7 @@ gaps outer $gaps_out
 #################
 
 # 壁紙與合成器
-exec_always --no-startup-id feh --bg-fill ~/.local/share/wallpapers/171652.jpg
+exec_always --no-startup-id feh --bg-fill ~/.local/share/wallpapers/h/171652.jpg
 exec_always --no-startup-id picom --config ~/.config/picom/picom.conf -b
 
 # 系統元件
@@ -106,7 +106,6 @@ bindsym $mod+n focus next
 bindsym $mod+Shift+n exec dunstctl history-pop
 bindsym $mod+c exec $quickmenu
 bindsym $mod+Shift+e exec $emojipicker
-bindsym $mod+w exec byte4work-waypaper-selector
 bindsym $mod+Shift+b exec $babycam
 
 # === 剪貼簿歷史 ===
