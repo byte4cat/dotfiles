@@ -1,7 +1,7 @@
 xwayland enable
 
 # --- 變數定義 ---
-set $my_path $HOME/.local/bin/sway:$HOME/.local/bin/wayland:$HOME/.local/bin/common:$HOME/.local/private/bin:$PATH
+set $my_path $HOME/.local/bin/sway:$HOME/.local/bin/wayland:$HOME/.local/bin/common:$HOME/.local/private/bin:$HOME/.local/bin:$PATH
 set $mainMod Mod4
 set $secMod Mod1
 set $terminal PATH=$my_path ghostty

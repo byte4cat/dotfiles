@@ -97,6 +97,8 @@ hl.env(
 		.. home
 		.. "/.local/private/bin:"
 		.. home
+		.. "/.local/bin:"
+		.. home
 		.. "/.cargo/bin:/usr/local/bin:/usr/bin"
 )
 
