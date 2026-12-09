@@ -378,24 +378,61 @@ choose_category() {
 	return 0
 }
 
+# single_landscape_monitor: print the landscape monitor when there is exactly
+# one, nothing otherwise
+single_landscape_monitor() {
+	local outputs
+	outputs=$(outputs_facing landscape)
+	[[ -n "$outputs" && "$outputs" != *$'\n'* ]] && echo "$outputs"
+	return 0
+}
+
+# follow_landscape_pick <image> <portraits before>: what follow_landscape does
+# for a landscape image, when waypaper set it on the landscape monitor only.
+# The portrait monitors still show what they did, so pairing mode needs
+# nothing; without a pair they get the image too, as if it went to every
+# monitor.
+follow_landscape_pick() {
+	pairing_on && return 0
+	if [[ -n "$(portrait_for "$1")" ]]; then
+		follow_landscape "$1" "$2"
+		return 0
+	fi
+	local outputs
+	outputs=$(joined_outputs portrait)
+	[[ -n "$outputs" ]] && set_image "$1" "$outputs"
+	return 0
+}
+
 cmd_pick() {
 	require_category "$1"
-	local state before after portraits
+	local state before after portraits monitor shown=""
 	state=$(state_file "$1")
 	mkdir -p "$STATE_DIR"
-	before=$(saved_wallpaper "$state")
 	portraits=$(shown_portraits)
+	# With a portrait monitor connected, the window opens with the landscape
+	# monitor selected, so browsing images leaves the portrait monitors alone
+	monitor=$(single_landscape_monitor)
+	[[ -n "$monitor" && -n "$portraits" ]] && shown=$(shown_on "$monitor")
+	[[ -n "$shown" ]] && preselect_monitor "$state" "$monitor" "$shown"
+	before=$(saved_wallpaper "$state")
 	waypaper --state-file "$state" --folder "$(category_folder "$1")"
 	after=$(saved_wallpaper "$state")
+	# Back to every monitor, so random and recall keep setting all of them
+	[[ -n "$shown" && -f "$state" ]] && sed -i 's/^monitors = .*/monitors = All/' "$state"
 
 	if [[ -z "$after" ]]; then
 		notify-send "Theme" "No wallpaper saved for $1." -t 2000
 		return 0
 	fi
-	# waypaper sets the image on every monitor even when it did not change,
-	# so the portrait monitors need their image back either way
-	follow_landscape "$after" "$portraits"
 	remember_category "$1"
+	if [[ -n "$shown" ]]; then
+		[[ "$before" == "$after" ]] || follow_landscape_pick "$after" "$portraits"
+	else
+		# waypaper sets the image on every monitor even when it did not
+		# change, so the portrait monitors need their image back either way
+		follow_landscape "$after" "$portraits"
+	fi
 	if [[ "$before" == "$after" ]]; then
 		notify-send "Theme" "No wallpaper change detected."
 		return 0
