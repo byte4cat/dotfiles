@@ -30,6 +30,9 @@
 --embed-subs
 # 存檔路徑 (如果你常用 ytfzf 下載功能)
 -o "~/Videos/%(title)s.%(ext)s"
+# Long Japanese titles (3 bytes per char) blew past the 255-byte filename limit
+# once ".part-Frag10.part" was appended, so every HLS fragment failed (2026-12-11).
+--trim-filenames 70
 
 --embed-thumbnail
 --impersonate Chrome-131
