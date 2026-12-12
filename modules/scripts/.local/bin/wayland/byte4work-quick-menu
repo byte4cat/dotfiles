@@ -431,15 +431,29 @@ action_vpn() {
 	toggle_vpn "$selected_vpn"
 }
 
-# ---------- Firefox ----------
+# ---------- Send to Phone ----------
 
-# byte4work-firefox-tabs-to-telegram notifies on success and failure itself
-action_youtube_tabs_to_telegram() {
-	"$SCRIPTS_COMMON_DIR/byte4work-firefox-tabs-to-telegram" youtube
-}
+# "Label|mode" pairs; mode is the argument of byte4work-send-to-telegram
+SEND_OPTIONS=(
+	"YouTube Tabs|youtube"
+	"Current Tab|current"
+	"Clipboard|clipboard"
+)
 
-action_current_tab_to_telegram() {
-	"$SCRIPTS_COMMON_DIR/byte4work-firefox-tabs-to-telegram" current
+# byte4work-send-to-telegram notifies on success and failure itself
+action_send_to_phone() {
+	local choice entry
+	choice=$(for entry in "${SEND_OPTIONS[@]}"; do printf "%s\n" "${entry%%|*}"; done | menu "Send to Phone…")
+	[ -z "$choice" ] && return 0
+
+	for entry in "${SEND_OPTIONS[@]}"; do
+		if [[ "${entry%%|*}" == "$choice" ]]; then
+			log_info "Send to phone: ${entry#*|}"
+			"$SCRIPTS_COMMON_DIR/byte4work-send-to-telegram" "${entry#*|}"
+			return
+		fi
+	done
+	return 1
 }
 
 # ---------- System ----------
@@ -519,8 +533,7 @@ ENTRIES=(
 	"Power Profile|action_power_profile"
 	"Toggle Sleep|action_toggle_sleep"
 	"Toggle VPN|action_vpn"
-	"Send YouTube Tabs to Telegram|action_youtube_tabs_to_telegram"
-	"Send Current Tab to Telegram|action_current_tab_to_telegram"
+	"Send to Phone…|action_send_to_phone"
 	"Login Screen Theme…|action_login_screen"
 	"Reload Config|action_reload_config"
 	"Restart PipeWire|action_restart_pipewire"
