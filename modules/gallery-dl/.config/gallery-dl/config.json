@@ -1,0 +1,8 @@
+{
+    "extractor": {
+        "base-directory": "~/Documents/gallery-dl",
+        "cookies": ["zen"],
+        "sleep-request": 3,
+        "sleep": [1.0, 3.0]
+    }
+}
