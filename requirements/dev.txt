@@ -62,3 +62,4 @@ typst
 python-markdown
 python-weasyprint
 python-pygments
+python-lz4 # byte4work-firefox-tabs-to-telegram reads Firefox session files

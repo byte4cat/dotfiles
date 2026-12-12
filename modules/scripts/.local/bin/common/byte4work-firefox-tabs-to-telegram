@@ -1,0 +1,406 @@
+#!/usr/bin/env python3
+"""Send Firefox tabs to a Telegram chat.
+
+Usage: byte4work-firefox-tabs-to-telegram youtube|current
+  youtube  every open YouTube video tab (watch, shorts, live, youtu.be); the
+           home page, channels and search results are skipped
+  current  the tab shown in the most recently focused Firefox window, any site
+
+Reads the tabs from the default Firefox profile's session file
+(sessionstore-backups/recovery.jsonlz4) and sends them as plain-text messages
+through the Telegram Bot API. Firefox writes that file at most every 15 s
+(browser.sessionstore.interval), so its selected window and tab lag behind.
+On Hyprland, "current" therefore takes the focused window's title from
+hyprctl and looks that title up among the saved tabs; elsewhere it falls back
+to the session's own selection. A page opened in the last few seconds is not
+in the file yet and is reported instead of sending the wrong one.
+
+Credentials come from ENV_FILE (KEY=VALUE lines, kept in the private repo):
+    TELEGRAM_BOT_TOKEN=...
+    TELEGRAM_CHAT_ID=...
+
+Logs go to the journal: journalctl --user -t byte4work-firefox-tabs-to-telegram
+Needs python-lz4 (pacman) for Mozilla's LZ4 session format.
+"""
+
+import argparse
+import configparser
+import json
+import logging
+import logging.handlers
+import os
+import re
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
+from enum import StrEnum
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+LOG_TAG = "byte4work-firefox-tabs-to-telegram"
+ENV_FILE = Path.home() / ".local/private/byte4work/telegram-bot.env"
+
+# Firefox 147+ may use the XDG location; older installs use ~/.mozilla.
+FIREFOX_DIRS = (
+    Path.home() / ".config/mozilla/firefox",
+    Path.home() / ".mozilla/firefox",
+)
+MOZLZ4_MAGIC = b"mozLz40\0"
+
+# Telegram Bot API limit for one message text
+# (core.telegram.org/bots/api#sendmessage).
+TELEGRAM_MAX_MESSAGE_CHARS = 4096
+TELEGRAM_TIMEOUT_SECS = 15
+
+YOUTUBE_HOSTS = {"youtube.com", "www.youtube.com", "m.youtube.com"}
+VIDEO_PATH_PREFIXES = ("/shorts/", "/live/")
+
+# Tab titles look like "(36) Some video - YouTube": drop the unread count and suffix.
+TITLE_COUNT_PREFIX = re.compile(r"^\(\d+\)\s*")
+TITLE_SUFFIX = " - YouTube"
+
+# Hyprland window classes of Firefox, and the suffixes it adds to the page title.
+FIREFOX_WINDOW_CLASSES = {"firefox", "org.mozilla.firefox"}
+FIREFOX_WINDOW_TITLE_SUFFIXES = (
+    " — Mozilla Firefox Private Browsing",
+    " — Mozilla Firefox",
+)
+# A blank or new tab shows only the browser name.
+FIREFOX_BARE_WINDOW_TITLE = "Mozilla Firefox"
+HYPRCTL_TIMEOUT_SECS = 5
+
+logger = logging.getLogger(LOG_TAG)
+
+
+class TabsError(Exception):
+    """A step failed; the message is safe to show to the user."""
+
+
+class Mode(StrEnum):
+    YOUTUBE = "youtube"
+    CURRENT = "current"
+
+
+@dataclass(frozen=True, slots=True)
+class Tab:
+    title: str
+    url: str
+
+
+@dataclass(frozen=True, slots=True)
+class TelegramConfig:
+    token: str
+    chat_id: str
+
+
+def setup_logging() -> None:
+    handler = logging.handlers.SysLogHandler(address="/dev/log")
+    handler.ident = f"{LOG_TAG}: "
+    logger.addHandler(handler)
+    logger.setLevel(logging.DEBUG if os.environ.get("DEBUG") == "1" else logging.INFO)
+
+
+def notify(summary: str, body: str = "", urgency: str = "normal") -> None:
+    try:
+        subprocess.run(["notify-send", "-u", urgency, summary, body], check=False)
+    except FileNotFoundError:
+        # No notification daemon tool installed; the journal still has the result.
+        logger.warning("notify-send not found")
+
+
+def load_config(path: Path) -> TelegramConfig:
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError as e:
+        raise TabsError(f"missing {path}") from e
+
+    values: dict[str, str] = {}
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        values[key.strip()] = value.strip().strip("'\"")
+
+    # Tokens start with the bot's numeric id; a copy from an API URL
+    # (".../bot<token>/...") carries a "bot" prefix that must not be doubled.
+    token = values.get("TELEGRAM_BOT_TOKEN", "").removeprefix("bot")
+    chat_id = values.get("TELEGRAM_CHAT_ID", "")
+    if not token or not chat_id:
+        raise TabsError(f"TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is empty in {path}")
+    return TelegramConfig(token=token, chat_id=chat_id)
+
+
+def default_profile_dir() -> Path:
+    for base in FIREFOX_DIRS:
+        installs = base / "installs.ini"
+        if not installs.is_file():
+            continue
+        parser = configparser.ConfigParser(interpolation=None)
+        parser.read(installs, encoding="utf-8")
+        for section in parser.sections():
+            default = parser[section].get("Default")
+            if default:
+                return base / default
+    raise TabsError("no default Firefox profile found")
+
+
+def read_session(profile: Path) -> dict[str, object]:
+    path = profile / "sessionstore-backups/recovery.jsonlz4"
+    try:
+        raw = path.read_bytes()
+    except FileNotFoundError as e:
+        raise TabsError("no session file; is Firefox running?") from e
+    if not raw.startswith(MOZLZ4_MAGIC):
+        raise TabsError(f"unexpected session file format: {path}")
+    # Imported here so a missing package shows up as a notification, not a
+    # traceback nobody sees when the script runs from the menu.
+    try:
+        import lz4.block  # noqa: PLC0415 - see comment above
+    except ModuleNotFoundError as e:
+        raise TabsError("python-lz4 is not installed (pacman -S python-lz4)") from e
+    # After the magic comes a little-endian uint32 size, which lz4.block reads itself.
+    data = lz4.block.decompress(raw[len(MOZLZ4_MAGIC) :])
+    return json.loads(data)
+
+
+def is_video_url(url: str) -> bool:
+    parts = urlsplit(url)
+    if parts.scheme not in ("http", "https"):
+        return False
+    if parts.hostname == "youtu.be":
+        return len(parts.path) > 1
+    if parts.hostname not in YOUTUBE_HOSTS:
+        return False
+    if parts.path == "/watch":
+        return bool(parse_qs(parts.query).get("v"))
+    return any(
+        parts.path.startswith(prefix) and len(parts.path) > len(prefix)
+        for prefix in VIDEO_PATH_PREFIXES
+    )
+
+
+def clean_title(title: str) -> str:
+    title = TITLE_COUNT_PREFIX.sub("", title.strip())
+    return title.removesuffix(TITLE_SUFFIX).strip()
+
+
+def session_windows(session: dict[str, object]) -> list[dict[str, object]]:
+    windows = session.get("windows")
+    if not isinstance(windows, list) or not windows:
+        raise TabsError("session file has no open windows")
+    return windows
+
+
+def shown_entry(tab: dict[str, object]) -> dict[str, object] | None:
+    """Return the history entry the tab currently shows."""
+    entries = tab.get("entries") or []
+    if not entries:
+        return None
+    # "index" is 1-based into the tab's back/forward history.
+    index = tab.get("index", len(entries))
+    return entries[min(max(index, 1), len(entries)) - 1]
+
+
+def youtube_video_tabs(session: dict[str, object]) -> list[Tab]:
+    tabs: list[Tab] = []
+    seen: set[str] = set()
+    for window in session_windows(session):
+        for tab in window.get("tabs", []):
+            entry = shown_entry(tab)
+            if entry is None:
+                continue
+            url = entry.get("url", "")
+            if url in seen or not is_video_url(url):
+                continue
+            seen.add(url)
+            tabs.append(Tab(title=clean_title(entry.get("title", "")) or url, url=url))
+    return tabs
+
+
+def tab_from_entry(entry: dict[str, object] | None) -> Tab:
+    url = entry.get("url", "") if entry else ""
+    if urlsplit(url).scheme not in ("http", "https"):
+        raise TabsError(f"active tab is not a web page: {url or 'empty'}")
+    return Tab(title=clean_title(entry.get("title", "")) or url, url=url)
+
+
+def session_selected_tab(session: dict[str, object]) -> Tab:
+    """Return the tab the session file marks as selected (may lag behind)."""
+    windows = session_windows(session)
+    # "selectedWindow" and each window's "selected" are 1-based.
+    window = windows[min(max(session.get("selectedWindow", 1), 1), len(windows)) - 1]
+    tabs = window.get("tabs") or []
+    if not tabs:
+        raise TabsError("the focused window has no tabs")
+    return tab_from_entry(
+        shown_entry(tabs[min(max(window.get("selected", 1), 1), len(tabs)) - 1])
+    )
+
+
+def page_title_from_window_title(window_title: str) -> str:
+    if window_title == FIREFOX_BARE_WINDOW_TITLE:
+        return ""
+    for suffix in FIREFOX_WINDOW_TITLE_SUFFIXES:
+        if window_title.endswith(suffix):
+            return window_title.removesuffix(suffix)
+    return window_title
+
+
+def focused_firefox_page_title() -> str | None:
+    """Return the page title of the most recently focused Firefox window.
+
+    None when not on Hyprland or hyprctl fails, so the caller can fall back
+    to the session file.
+    """
+    if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        return None
+    try:
+        result = subprocess.run(
+            ["hyprctl", "clients", "-j"],
+            capture_output=True,
+            check=True,
+            text=True,
+            timeout=HYPRCTL_TIMEOUT_SECS,
+        )
+        clients = json.loads(result.stdout)
+    except (
+        FileNotFoundError,
+        subprocess.CalledProcessError,
+        subprocess.TimeoutExpired,
+        json.JSONDecodeError,
+    ) as e:
+        logger.warning("failed to list hyprland windows, using the session: %s", e)
+        return None
+
+    windows = [c for c in clients if c.get("class") in FIREFOX_WINDOW_CLASSES]
+    if not windows:
+        raise TabsError("no Firefox window is open")
+    # focusHistoryID 0 is the focused window; walker is a layer, not a window.
+    latest = min(windows, key=lambda c: c.get("focusHistoryID", sys.maxsize))
+    return page_title_from_window_title(latest.get("title", ""))
+
+
+def tab_by_title(session: dict[str, object], page_title: str) -> Tab:
+    if not page_title:
+        raise TabsError("the focused Firefox tab has no page (new tab?)")
+    target = clean_title(page_title)
+    # (is the window's selected tab, entry) for every tab showing that title
+    matches: list[tuple[bool, dict[str, object]]] = []
+    for window in session_windows(session):
+        selected = window.get("selected", 0)
+        for number, tab in enumerate(window.get("tabs") or [], start=1):
+            entry = shown_entry(tab)
+            if entry and clean_title(entry.get("title", "")) == target:
+                matches.append((number == selected, entry))
+    if not matches:
+        raise TabsError(
+            "Firefox has not saved this tab yet; try again in a few seconds"
+        )
+    # Several tabs can share a title; a window's selected tab is the likelier one.
+    matches.sort(key=lambda match: not match[0])
+    return tab_from_entry(matches[0][1])
+
+
+def current_tab(session: dict[str, object]) -> Tab:
+    page_title = focused_firefox_page_title()
+    if page_title is None:
+        return session_selected_tab(session)
+    return tab_by_title(session, page_title)
+
+
+def build_messages(header: str, tabs: list[Tab]) -> list[str]:
+    messages: list[str] = []
+    current = header
+    for number, tab in enumerate(tabs, start=1):
+        item = f"{number}. {tab.title}\n{tab.url}"
+        if len(current) + 2 + len(item) > TELEGRAM_MAX_MESSAGE_CHARS:
+            messages.append(current)
+            current = item[:TELEGRAM_MAX_MESSAGE_CHARS]
+        else:
+            current = f"{current}\n\n{item}"
+    messages.append(current)
+    return messages
+
+
+def send_message(config: TelegramConfig, text: str) -> None:
+    body = json.dumps(
+        {
+            "chat_id": config.chat_id,
+            "text": text,
+            "link_preview_options": {"is_disabled": True},
+        }
+    ).encode("utf-8")
+    request = urllib.request.Request(
+        f"https://api.telegram.org/bot{config.token}/sendMessage",
+        data=body,
+        headers={"Content-Type": "application/json"},
+    )
+    # Error text never includes the request URL, so the token stays out of logs.
+    try:
+        with urllib.request.urlopen(request, timeout=TELEGRAM_TIMEOUT_SECS) as response:
+            response.read()
+    except urllib.error.HTTPError as e:
+        description = ""
+        try:
+            description = json.loads(e.read()).get("description", "")
+        except (json.JSONDecodeError, AttributeError):
+            pass  # Non-JSON error body: the status code alone is reported.
+        raise TabsError(
+            f"Telegram rejected the message: HTTP {e.code} {description}"
+        ) from e
+    except (urllib.error.URLError, TimeoutError) as e:
+        raise TabsError(f"failed to reach Telegram: {getattr(e, 'reason', e)}") from e
+
+
+def send_youtube_tabs(config: TelegramConfig, session: dict[str, object]) -> None:
+    tabs = youtube_video_tabs(session)
+    if not tabs:
+        logger.info("no youtube video tabs open")
+        notify("Tabs → Telegram", "No YouTube video tabs open")
+        return
+    messages = build_messages(f"YouTube tabs ({len(tabs)})", tabs)
+    for text in messages:
+        send_message(config, text)
+    logger.info("sent %d youtube videos in %d messages", len(tabs), len(messages))
+    notify("Tabs → Telegram", f"Sent {len(tabs)} YouTube videos")
+
+
+def send_current_tab(config: TelegramConfig, session: dict[str, object]) -> None:
+    tab = current_tab(session)
+    send_message(config, f"{tab.title}\n{tab.url}")
+    logger.info("sent the active tab")
+    notify("Tabs → Telegram", f"Sent: {tab.title}")
+
+
+def parse_mode(argv: list[str]) -> Mode:
+    parser = argparse.ArgumentParser(description="Send Firefox tabs to Telegram.")
+    parser.add_argument("mode", type=Mode, choices=list(Mode))
+    return parser.parse_args(argv).mode
+
+
+def main() -> int:
+    mode = parse_mode(sys.argv[1:])
+    setup_logging()
+    try:
+        config = load_config(ENV_FILE)
+        profile = default_profile_dir()
+        logger.debug("reading session from profile %s", profile.name)
+        session = read_session(profile)
+        match mode:
+            case Mode.YOUTUBE:
+                send_youtube_tabs(config, session)
+            case Mode.CURRENT:
+                send_current_tab(config, session)
+    except TabsError as e:
+        logger.error("failed to send %s tabs: %s", mode, e)
+        print(f"{LOG_TAG}: {e}", file=sys.stderr)
+        notify("Tabs → Telegram failed", str(e), urgency="critical")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

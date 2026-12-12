@@ -431,6 +431,17 @@ action_vpn() {
 	toggle_vpn "$selected_vpn"
 }
 
+# ---------- Firefox ----------
+
+# byte4work-firefox-tabs-to-telegram notifies on success and failure itself
+action_youtube_tabs_to_telegram() {
+	"$SCRIPTS_COMMON_DIR/byte4work-firefox-tabs-to-telegram" youtube
+}
+
+action_current_tab_to_telegram() {
+	"$SCRIPTS_COMMON_DIR/byte4work-firefox-tabs-to-telegram" current
+}
+
 # ---------- System ----------
 
 action_reload_config() {
@@ -508,6 +519,8 @@ ENTRIES=(
 	"Power Profile|action_power_profile"
 	"Toggle Sleep|action_toggle_sleep"
 	"Toggle VPN|action_vpn"
+	"Send YouTube Tabs to Telegram|action_youtube_tabs_to_telegram"
+	"Send Current Tab to Telegram|action_current_tab_to_telegram"
 	"Login Screen Theme…|action_login_screen"
 	"Reload Config|action_reload_config"
 	"Restart PipeWire|action_restart_pipewire"
