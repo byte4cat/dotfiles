@@ -37,9 +37,10 @@ hl.config({
 	decoration = {
 		rounding = 5,
 		rounding_power = 2,
-		-- Keep the workspace behind a special workspace undimmed, so hidden
-		-- windows brought back with toggle_special stay see-through
-		dim_special = 0,
+		-- Dim the workspace behind an open special workspace so it is clear
+		-- which one is showing. Tiled special windows looking opaque is a
+		-- Hyprland 0.57.2 double-draw bug (fixed upstream), not this value.
+		dim_special = 0.2,
 		shadow = {
 			enabled = false,
 			range = 2,

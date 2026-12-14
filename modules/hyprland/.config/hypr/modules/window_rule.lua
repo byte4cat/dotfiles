@@ -30,8 +30,8 @@ hl.workspace_rule({ workspace = "f[1]", gaps_out = 0, gaps_in = 0 })
 -- hl.window_rule({ match = { float = false, workspace = "w[tv1]" }, border_size = 0 })
 -- hl.window_rule({ match = { float = false, workspace = "w[tv1]" }, rounding = 0 })
 
--- Windows on a special workspace get their own border color: with
--- dim_special = 0 nothing else shows that a special workspace is open
+-- Windows on a special workspace get their own border color, on top of
+-- dim_special, so a special workspace is easy to tell apart
 hl.window_rule({
 	name = "special-workspace-border",
 	match = { workspace = "s[true]" },
