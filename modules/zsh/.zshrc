@@ -122,6 +122,9 @@ bindkey -M vicmd 'j' history-substring-search-down
 # Zoxide (replace cd)
 eval "$(zoxide init zsh)"
 
+# thefuck: correct the previous command with `fuck`
+(( $+commands[thefuck] )) && eval "$(thefuck --alias)"
+
 # Starship & Theme
 eval "$(starship init zsh)"
 
