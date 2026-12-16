@@ -89,19 +89,6 @@ return {
 						},
 					},
 				},
-
-				heavy = {
-					provider = "openai_fim_compatible",
-					context_window = 2048,
-					provider_options = {
-						openai_fim_compatible = {
-							model = "qwen2.5-coder:14b",
-							api_key = "TERM",
-							name = "Ollama",
-							end_point = "http://localhost:11434/v1/completions",
-						},
-					},
-				},
 			},
 		})
 	end,
