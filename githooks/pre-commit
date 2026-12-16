@@ -19,6 +19,7 @@ readonly HIDDEN_REGEX='[\x{200B}-\x{200F}\x{2060}-\x{2064}\x{FEFF}\x{E0000}-\x{E
 readonly AGENT_PATHS=(
 	'modules/claude/'
 	':(glob)**/.claude/**'
+	':(glob)**/.agents/**'
 	':(glob)**/AGENTS.md'
 	':(glob)**/CLAUDE.md'
 	':(glob)**/SKILL.md'

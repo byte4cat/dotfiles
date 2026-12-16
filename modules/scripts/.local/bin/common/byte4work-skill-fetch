@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+
+# ==============================================================================
+# Download agent skills with `npx skills add` into a staging directory for
+# review, without touching the real ~/.agents, ~/.claude or ~/.local/state.
+#
+# Usage: byte4work-skill-fetch <owner/repo[@ref] | url> [skill...]
+#   With no skill names every skill in the source is fetched.
+#
+# After reviewing, copy a skill into the dotfiles and link it for Claude Code:
+#   cp -r <staging>/<name> ~/dotfiles/modules/agents/.agents/skills/
+#   ln -s ../../../agents/.agents/skills/<name> ~/dotfiles/modules/claude/.claude/skills/<name>
+# ==============================================================================
+set -euo pipefail
+
+# shellcheck source=SCRIPTDIR/../../lib/byte4work/log.sh
+source "$HOME/.local/lib/byte4work/log.sh"
+
+# Bidi controls, zero-width characters, BOM and Unicode tags: text a human
+# reviewer cannot see but a model reads. The dotfiles pre-commit hook
+# (githooks/pre-commit) checks the same ranges.
+readonly HIDDEN_REGEX='[\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2064}\x{2066}-\x{2069}\x{FEFF}\x{E0000}-\x{E007F}]'
+
+usage() {
+	echo "usage: $(basename "$0") <owner/repo[@ref] | url> [skill...]" >&2
+	exit 2
+}
+
+# Run `skills add -g` with HOME and every XDG directory inside the sandbox:
+# the CLI writes its global lock to $XDG_STATE_HOME/skills, not under HOME.
+fetch_into_sandbox() {
+	local sandbox="$1" source="$2"
+	shift 2
+	local -a skill_args=(--skill '*')
+	if (($# > 0)); then
+		skill_args=(--skill "$@")
+	fi
+
+	# Reuse the real npm cache so npx does not download the CLI every run.
+	local npm_cache="${npm_config_cache:-$HOME/.npm}"
+
+	mkdir -p "$sandbox"
+	# -y skips the CLI's prompts; it still prints skills.sh audit warnings,
+	# which stay visible in this output.
+	(
+		cd "$sandbox"
+		HOME="$sandbox" \
+			XDG_CONFIG_HOME="$sandbox/.config" \
+			XDG_STATE_HOME="$sandbox/.local/state" \
+			XDG_DATA_HOME="$sandbox/.local/share" \
+			XDG_CACHE_HOME="$sandbox/.cache" \
+			npm_config_cache="$npm_cache" \
+			npx -y skills add "$source" -g -y "${skill_args[@]}" </dev/null
+	)
+}
+
+# Print "path:line" for every line with a hidden character; return 1 if any.
+check_hidden_chars() {
+	local dir="$1" output status=0
+	# PCRE only matches code points above U+00FF under a UTF-8 locale.
+	output=$(LC_ALL=C.UTF-8 rg -n --hidden -P -e "$HIDDEN_REGEX" -- "$dir") || status=$?
+	# rg exits 1 when nothing matches.
+	if ((status > 1)); then
+		log_error "failed to scan $dir for hidden characters"
+		exit 2
+	fi
+	if [[ -z "$output" ]]; then
+		return 0
+	fi
+	echo "Hidden or bidi Unicode characters found:"
+	cut -d: -f1,2 <<<"$output" | sed "s|^$dir/|  |"
+	return 1
+}
+
+# List every file, marking the ones an agent could execute.
+list_files() {
+	local dir="$1" file
+	echo "Files to review:"
+	while IFS= read -r -d '' file; do
+		if [[ -x "$file" ]]; then
+			echo "  [exec] ${file#"$dir"/}"
+		else
+			echo "         ${file#"$dir"/}"
+		fi
+	done < <(find "$dir" -type f -print0 | sort -z)
+}
+
+main() {
+	(($# >= 1)) || usage
+	command -v npx >/dev/null || { log_error "npx not found"; exit 1; }
+	command -v rg >/dev/null || { log_error "rg not found"; exit 1; }
+
+	local staging_root="${XDG_CACHE_HOME:-$HOME/.cache}/byte4work/skill-fetch"
+	local staging
+	mkdir -p "$staging_root"
+	staging=$(mktemp -d "$staging_root/$(date -u +%Y%m%dT%H%M%SZ)-XXXX")
+	local sandbox="$staging/.sandbox"
+
+	if ! fetch_into_sandbox "$sandbox" "$@"; then
+		log_error "failed to fetch skills from $1; sandbox kept at $sandbox"
+		exit 1
+	fi
+
+	local installed="$sandbox/.agents/skills"
+	if [[ ! -d "$installed" ]] || [[ -z "$(find "$installed" -mindepth 1 -maxdepth 1)" ]]; then
+		log_error "no skills found in $installed; sandbox kept at $sandbox"
+		exit 1
+	fi
+	find "$installed" -mindepth 1 -maxdepth 1 -exec mv -t "$staging" {} +
+	rm -rf "${sandbox:?}"
+	log_info "fetched skills from $1 into $staging"
+
+	echo
+	echo "Staged in: $staging"
+	list_files "$staging"
+	echo
+	if ! check_hidden_chars "$staging"; then
+		log_error "hidden characters in skills fetched from $1; do not install them before checking"
+		exit 1
+	fi
+	echo "No hidden or bidi Unicode characters found."
+}
+
+main "$@"
