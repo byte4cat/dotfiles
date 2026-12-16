@@ -10,13 +10,13 @@ WOFI_ARGS=(--show dmenu --width 600 --height 350)
 source "$HOME/.local/lib/byte4work/menu.sh"
 
 OPTIONS=(
+	"🖥 Display Off"
 	"🟢 Logout"
 	"☯ Shutdown"
 	"🔄 Reboot"
 	"💤 Sleep"
 	"🛌🏻 Hibernate"
 	"🔒 Lock"
-	"🖥 Display Off"
 	"❌ Cancel"
 )
 
