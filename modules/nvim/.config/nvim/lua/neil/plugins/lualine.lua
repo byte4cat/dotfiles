@@ -1,8 +1,11 @@
 return {
 	"nvim-lualine/lualine.nvim",
-	dependencies = { "nvim-tree/nvim-web-devicons" },
+	dependencies = { "nvim-tree/nvim-web-devicons", "milanglacier/minuet-ai.nvim" },
 	event = "VeryLazy",
 	config = function()
+		local fim_status = require("neil.fim_status")
+		fim_status.setup()
+
 		require("lualine").setup({
 			options = {
 				icons_enabled = true,
@@ -18,7 +21,7 @@ return {
 				always_divide_middle = true,
 				globalstatus = true,
 				refresh = {
-					statusline = 1000,
+					statusline = 200, -- keeps the completion spinner moving
 					tabline = 1000,
 					winbar = 1000,
 				},
@@ -27,7 +30,12 @@ return {
 				lualine_a = { "mode" },
 				lualine_b = { "branch", "diff", "diagnostics" },
 				lualine_c = { "filename" },
-				lualine_x = { "encoding", "fileformat", "filetype" },
+				lualine_x = {
+					fim_status.status,
+					"encoding",
+					"fileformat",
+					"filetype",
+				},
 				lualine_y = { "progress" },
 				lualine_z = { "location" },
 			},
