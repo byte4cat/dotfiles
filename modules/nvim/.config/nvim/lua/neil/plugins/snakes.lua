@@ -90,6 +90,19 @@ return {
 						"**/*.png",
 						"**/*.webp",
 						"**/*.gif",
+
+						-- Grep only: lock files and generated assets match almost
+						-- any query; the files picker still finds them by name.
+						"*.lock",
+						"*-lock.json",
+						"*-lock.yaml",
+						"go.sum",
+						"*.pb.go",
+						".sqlx",
+						"*.svg",
+						"*.min.js",
+						"*.min.css",
+						"*.map",
 					},
 				},
 			},
