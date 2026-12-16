@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
+# Toggle hypridle (dim, lock, DPMS off, suspend) from the quick menu's "Toggle Sleep".
+# Hyprland's autostart launches hypridle at login; this stops or restarts it.
+set -euo pipefail
 
-if pgrep -x "hypridle" >/dev/null; then
-	pkill hypridle
+if pgrep -u "$UID" -x hypridle >/dev/null; then
+	pkill -u "$UID" -x hypridle
 	notify-send "Hypridle" "已關閉 (休眠停用)" -i dialog-warning
 else
-	hypridle &
+	# Detach from the menu's process group, otherwise hypridle dies when the menu exits.
+	setsid -f hypridle >/dev/null 2>&1 </dev/null
 	notify-send "Hypridle" "已啟動 (休眠啟用)" -i preferences-desktop-screensaver
 fi
