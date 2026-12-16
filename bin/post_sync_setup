@@ -21,6 +21,29 @@ create_waypaper_state() {
 	info "Created empty Waypaper state file: $state_file"
 }
 
+install_git_hooks() {
+	local hook="$DOTFILES_DIR/githooks/pre-commit"
+	local repo hooks_dir target
+	# The private submodule has its own git dir, so it needs its own link.
+	for repo in "$DOTFILES_DIR" "$DOTFILES_DIR/private"; do
+		# An uninitialised submodule is an empty directory inside the parent
+		# repo, so check that the repo's top level is the directory itself.
+		if [[ "$(git -C "$repo" rev-parse --show-toplevel 2>/dev/null)" != "$repo" ]]; then
+			warn "Not a git checkout, skipping the pre-commit hook: $repo"
+			continue
+		fi
+		hooks_dir=$(git -C "$repo" rev-parse --path-format=absolute --git-path hooks)
+		target="$hooks_dir/pre-commit"
+		if [[ -e "$target" && "$(readlink -f "$target")" != "$hook" ]]; then
+			warn "Keeping the existing pre-commit hook: $target"
+			continue
+		fi
+		mkdir -p "$hooks_dir"
+		ln -sfn "$hook" "$target"
+		info "Linked pre-commit hook: $target"
+	done
+}
+
 install_nvim_plugins() {
 	info "Installing neovim plugins at the versions in lazy-lock.json"
 	# Mason skips ensure_installed in headless mode, so language servers and
@@ -47,6 +70,7 @@ apply_wallpaper() {
 
 main() {
 	create_waypaper_state
+	install_git_hooks
 	install_nvim_plugins
 	apply_wallpaper
 }

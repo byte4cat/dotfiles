@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+
+# ==============================================================================
+# Block commits that add invisible or direction-changing Unicode characters.
+# Only staged text files are checked; binaries are skipped.
+# bin/post_sync_setup links it into this repo and the private submodule.
+# ==============================================================================
+set -euo pipefail
+
+# Bidi overrides and isolates (Trojan Source, CVE-2021-42574). Nothing in this
+# repo needs them, so they are blocked in every text file.
+readonly BIDI_REGEX='[\x{202A}-\x{202E}\x{2066}-\x{2069}]'
+
+# Zero-width characters, LRM/RLM, word joiners, BOM and Unicode tags hide text
+# from humans but not from models ("ASCII smuggling", "Rules File Backdoor").
+# Emoji sequences and .desktop translations use them legitimately, so they are
+# only blocked in files that agents read as instructions.
+readonly HIDDEN_REGEX='[\x{200B}-\x{200F}\x{2060}-\x{2064}\x{FEFF}\x{E0000}-\x{E007F}]'
+readonly AGENT_PATHS=(
+	'modules/claude/'
+	':(glob)**/.claude/**'
+	':(glob)**/AGENTS.md'
+	':(glob)**/CLAUDE.md'
+	':(glob)**/SKILL.md'
+)
+
+# Print "path:line" for every staged line of the given files matching the regex.
+staged_matches() {
+	local regex="$1"
+	shift
+	(($# > 0)) || return 0
+
+	local output status=0
+	# PCRE only matches code points above U+00FF under a UTF-8 locale.
+	output=$(LC_ALL=C.UTF-8 git grep --cached -I -n -P -e "$regex" -- "$@") || status=$?
+	# git grep exits 1 when nothing matches.
+	if ((status > 1)); then
+		echo "pre-commit: failed to search staged files for hidden characters" >&2
+		exit 2
+	fi
+	if [[ -n "$output" ]]; then
+		cut -d: -f1,2 <<<"$output"
+	fi
+}
+
+main() {
+	local -a staged agent_staged
+	mapfile -d '' staged < <(git diff --cached --name-only --diff-filter=ACMR -z)
+	mapfile -d '' agent_staged < <(git diff --cached --name-only --diff-filter=ACMR -z -- "${AGENT_PATHS[@]}")
+
+	local found match
+	found=$({
+		staged_matches "$BIDI_REGEX" "${staged[@]}"
+		staged_matches "$HIDDEN_REGEX" "${agent_staged[@]}"
+	} | sort -u)
+	if [[ -z "$found" ]]; then
+		return 0
+	fi
+
+	{
+		echo "pre-commit: hidden or bidi Unicode characters in staged files:"
+		while IFS= read -r match; do
+			echo "  $match"
+		done <<<"$found"
+		echo "inspect a line with: git show :<path> | sed -n '<line>p' | cat -v"
+		echo "commit anyway with: git commit --no-verify"
+	} >&2
+	exit 1
+}
+
+main "$@"
