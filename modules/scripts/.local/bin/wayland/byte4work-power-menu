@@ -16,6 +16,7 @@ OPTIONS=(
 	"💤 Sleep"
 	"🛌🏻 Hibernate"
 	"🔒 Lock"
+	"🖥 Display Off"
 	"❌ Cancel"
 )
 
@@ -54,6 +55,22 @@ case "$selection" in
 		# Sway 通常使用 swaylock 或 swaylock-effects
 		swaylock -f -c 000000
 	fi
+	;;
+"🖥 Display Off")
+	# Wait for the Enter key release, otherwise the key event wakes the display right away.
+	sleep 1
+	if [ "$XDG_CURRENT_DESKTOP" = "Hyprland" ]; then
+		hyprctl $INSTANCE_FLAG dispatch 'hl.dsp.dpms({ action = "disable" })'
+		display_on_check="hyprctl $INSTANCE_FLAG monitors -j | jq -e 'any(.[]; .dpmsStatus)' >/dev/null"
+	else
+		swaymsg 'output * power off'
+		display_on_check="swaymsg -t get_outputs | jq -e 'any(.[]; .power)' >/dev/null"
+	fi
+	# Display off usually means "keep the work running": block suspend (hypridle's
+	# 30-min suspend included) until the display is back on. Locking still happens.
+	setsid -f systemd-inhibit --what=sleep --mode=block \
+		--who="byte4work-power-menu" --why="Display off, keep running in the background" \
+		bash -c "while sleep 5; ! $display_on_check; do :; done"
 	;;
 *)
 	exit 0

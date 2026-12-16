@@ -101,6 +101,10 @@ hl.config({
 		disable_splash_rendering = true,
 		focus_on_activate = true,
 		anr_missed_pings = 3,
+		-- Wake the display on input after a manual DPMS off (power menu "Display Off");
+		-- hypridle's own DPMS off already wakes via its on-resume.
+		mouse_move_enables_dpms = true,
+		key_press_enables_dpms = true,
 	},
 
 	dwindle = {
