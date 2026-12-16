@@ -1,3 +1,56 @@
+-- Paths both pickers skip.
+local EXCLUDE = {
+	-- 套件與依賴
+	"node_modules",
+	"vendor",
+
+	-- 編譯產物與前端快取
+	"target",
+	"dist",
+	"build",
+	"out",
+	".nuxt",
+	".output",
+	".next",
+
+	-- Python 快取與暫存
+	"__pycache__",
+	".pytest_cache",
+	".ruff_cache",
+
+	-- 版本控制與 IDE
+	".git",
+	".vscode",
+	".idea",
+
+	-- 作業系統暫存檔
+	".DS_Store",
+	"Thumbs.db",
+
+	-- 常見副檔名（圖片與日誌）
+	"*.log",
+	"**/*.jpg",
+	"**/*.jpeg",
+	"**/*.png",
+	"**/*.webp",
+	"**/*.gif",
+}
+
+-- Grep only: lock files and generated assets match almost
+-- any query; the files picker still finds them by name.
+local GREP_EXCLUDE = vim.list_extend(vim.deepcopy(EXCLUDE), {
+	"*.lock",
+	"*-lock.json",
+	"*-lock.yaml",
+	"go.sum",
+	"*.pb.go",
+	".sqlx",
+	"*.svg",
+	"*.min.js",
+	"*.min.css",
+	"*.map",
+})
+
 return {
 	"folke/snacks.nvim",
 	priority = 1000,
@@ -13,97 +66,14 @@ return {
 					untracked = true,
 					-- 跟隨符號連結
 					follow = true,
-					-- 排除圖片
-					exclude = {
-						-- 套件與依賴
-						"node_modules",
-						"vendor",
-
-						-- 編譯產物與前端快取
-						"target",
-						"dist",
-						"build",
-						"out",
-						".nuxt",
-						".output",
-						".next",
-
-						-- Python 快取與暫存
-						"__pycache__",
-						".pytest_cache",
-						".ruff_cache",
-
-						-- 版本控制與 IDE
-						".git",
-						".vscode",
-						".idea",
-
-						-- 作業系統暫存檔
-						".DS_Store",
-						"Thumbs.db",
-
-						-- 常見副檔名（圖片與日誌）
-						"*.log",
-						"**/*.jpg",
-						"**/*.jpeg",
-						"**/*.png",
-						"**/*.webp",
-						"**/*.gif",
-					},
+					-- Dependencies, build output, caches, logs and images
+					exclude = EXCLUDE,
 				},
 				grep = {
 					hidden = true,
 					untracked = true,
 					follow = true,
-					exclude = {
-						-- 套件與依賴
-						"node_modules",
-						"vendor",
-
-						-- 編譯產物與前端快取
-						"target",
-						"dist",
-						"build",
-						"out",
-						".nuxt",
-						".output",
-						".next",
-
-						-- Python 快取與暫存
-						"__pycache__",
-						".pytest_cache",
-						".ruff_cache",
-
-						-- 版本控制與 IDE
-						".git",
-						".vscode",
-						".idea",
-
-						-- 作業系統暫存檔
-						".DS_Store",
-						"Thumbs.db",
-
-						-- 常見副檔名（圖片與日誌）
-						"*.log",
-						"**/*.jpg",
-						"**/*.jpeg",
-						"**/*.png",
-						"**/*.webp",
-						"**/*.gif",
-
-						-- Grep only: lock files and generated assets match almost
-						-- any query; the files picker still finds them by name.
-						"*.lock",
-						"*-lock.json",
-						"*-lock.yaml",
-						"go.sum",
-						"*.pb.go",
-						".sqlx",
-						"*.svg",
-						"*.min.js",
-						"*.min.css",
-						"*.map",
-					},
+					exclude = GREP_EXCLUDE,
 				},
 			},
 			prompt = "🔭 ",
