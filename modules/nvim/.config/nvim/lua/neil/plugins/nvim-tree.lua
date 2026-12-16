@@ -1,3 +1,16 @@
+-- filters.custom takes vim regexes, matched against both the basename and the
+-- path relative to cwd. A bare ".git" therefore hid anything with a character
+-- before "git", e.g. ".gitlab-ci.yml" or "foo/gitstaff". Match whole names.
+local function name_regex(name)
+	return "^" .. vim.fn.escape(name, "\\.^$~[]*") .. "$"
+end
+
+-- filters.exclude takes Lua patterns, matched against the absolute path, so
+-- "-" and "." in a plain name act as pattern items. Match the last component.
+local function name_pattern(name)
+	return "/" .. vim.pesc(name) .. "$"
+end
+
 return {
 	"nvim-tree/nvim-tree.lua",
 	cmd = { "NvimTreeToggle", "NvimTreeFocus" },
@@ -46,7 +59,7 @@ return {
 				git_clean = false,
 				no_buffer = false,
 				no_bookmark = false,
-				custom = {
+				custom = vim.tbl_map(name_regex, {
 					"node_modules",
 					".vscode",
 					".idea",
@@ -59,8 +72,8 @@ return {
 					"package-lock.json",
 					".DS_Store",
 					".git",
-				},
-				exclude = {
+				}),
+				exclude = vim.tbl_map(name_pattern, {
 					".gitlab-ci",
 					".env",
 					".gitignore",
@@ -70,7 +83,7 @@ return {
 					".gitconfig",
 					".gitlab-ci.yml",
 					"git-staff.lua",
-				},
+				}),
 			},
 			actions = {
 				change_dir = {
