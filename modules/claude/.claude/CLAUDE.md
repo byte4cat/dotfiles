@@ -46,6 +46,7 @@
 | `python.md` | Python | `.py`、`pyproject.toml` |
 | `dart.md` | Dart / Flutter | `.dart`、`pubspec.yaml` |
 | `shell.md` | Shell 腳本 | `.sh`、`.bash`、`.zsh`、`bin/` |
+| `scheduling.md` | 排程與探針(不限語言) | 每次 |
 
 專案專屬的規則放在各專案的 `.claude/rules/`。
 
