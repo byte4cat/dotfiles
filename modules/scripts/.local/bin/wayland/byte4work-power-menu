@@ -66,11 +66,14 @@ case "$selection" in
 		swaymsg 'output * power off'
 		display_on_check="swaymsg -t get_outputs | jq -e 'any(.[]; .power)' >/dev/null"
 	fi
-	# Display off usually means "keep the work running": block suspend (hypridle's
-	# 30-min suspend included) until the display is back on. Locking still happens.
-	setsid -f systemd-inhibit --what=sleep --mode=block \
-		--who="byte4work-power-menu" --why="Display off, keep running in the background" \
-		bash -c "while sleep 5; ! $display_on_check; do :; done"
+	# Display off usually means "keep the work running": the flag holds back hypridle's
+	# idle suspend until the display is back on. Locking still happens, and an explicit
+	# suspend (Sleep here, or a script) is not blocked. byte4work-idle-suspend reads
+	# the same path.
+	keep_awake_flag="$XDG_RUNTIME_DIR/byte4work-keep-awake"
+	touch "$keep_awake_flag"
+	setsid -f bash -c "while sleep 5; ! $display_on_check; do :; done; rm -f '$keep_awake_flag'" \
+		>/dev/null 2>&1 </dev/null
 	;;
 *)
 	exit 0

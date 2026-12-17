@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# hypridle's idle suspend. Local input alone misses remote use, so after the idle
+# timeout this waits until nothing else keeps the machine busy, then suspends:
+#   - the power menu's "Display Off" (keep-awake flag)
+#   - a Claude Code turn or tool call in the last CLAUDE_IDLE_SECS (Claude Code
+#     hooks in ~/.claude/settings.json touch the marker)
+#   - an established SSH connection
+#   - a model loaded in Ollama (it unloads after 5 min of no requests)
+# hypridle.conf runs "start" on timeout and "cancel" on resume (local input is back).
+set -euo pipefail
+
+# Same as hypridle's suspend timeout, so Claude gets the same 30 min as local input.
+readonly CLAUDE_IDLE_SECS=1800
+readonly POLL_SECS=60
+readonly OLLAMA_TIMEOUT_SECS=10
+
+readonly KEEP_AWAKE_FLAG="$XDG_RUNTIME_DIR/byte4work-keep-awake"
+readonly CLAUDE_MARKER="$XDG_RUNTIME_DIR/byte4work-claude-active"
+readonly PIDFILE="$XDG_RUNTIME_DIR/byte4work-idle-suspend.pid"
+
+log() {
+	logger -t byte4work-idle-suspend "$*"
+}
+
+# Prints why the machine is still in use; fails when it is idle.
+busy_reason() {
+	local now=$1
+	if [ -e "$KEEP_AWAKE_FLAG" ]; then
+		echo "display off from the power menu"
+		return 0
+	fi
+	if [ -e "$CLAUDE_MARKER" ] && ((now - $(stat -c %Y "$CLAUDE_MARKER") < CLAUDE_IDLE_SECS)); then
+		echo "claude code active"
+		return 0
+	fi
+	if [ -n "$(ss -Htn state established '( sport = :22 )')" ]; then
+		echo "ssh session open"
+		return 0
+	fi
+	# A failed or timed-out "ollama ps" counts as no model loaded.
+	if command -v ollama >/dev/null &&
+		[ -n "$(timeout "$OLLAMA_TIMEOUT_SECS" ollama ps 2>/dev/null | tail -n +2)" ]; then
+		echo "ollama model loaded"
+		return 0
+	fi
+	return 1
+}
+
+cancel() {
+	[ -e "$PIDFILE" ] || return 0
+	local pid
+	pid=$(cat "$PIDFILE")
+	# Only stop our own waiter; the pid may have been reused after a crash.
+	if [[ "$(ps -o args= -p "$pid" 2>/dev/null)" == *"byte4work-idle-suspend run"* ]]; then
+		kill "$pid"
+		log "cancelled, local input is back"
+	fi
+	rm -f "$PIDFILE"
+}
+
+run() {
+	echo $$ >"$PIDFILE"
+	trap 'rm -f "$PIDFILE"' EXIT
+	local reason last_reason=""
+	while reason=$(busy_reason "$(date +%s)"); do
+		if [ "$reason" != "$last_reason" ]; then
+			log "idle timeout reached, waiting: $reason"
+			last_reason=$reason
+		fi
+		sleep "$POLL_SECS"
+	done
+	log "nothing keeps the machine busy, suspending"
+	systemctl suspend
+}
+
+case "${1:-}" in
+start)
+	cancel
+	# Detach so hypridle does not wait on the loop.
+	setsid -f "$0" run >/dev/null 2>&1 </dev/null
+	;;
+cancel)
+	cancel
+	;;
+run)
+	run
+	;;
+status)
+	if reason=$(busy_reason "$(date +%s)"); then echo "busy: $reason"; else echo "idle"; fi
+	;;
+*)
+	echo "usage: ${0##*/} start|cancel|status" >&2
+	exit 2
+	;;
+esac
