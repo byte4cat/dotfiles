@@ -9,12 +9,6 @@ local function exec(cmd)
 	hl.exec_cmd(cmd)
 end
 
--- `hyprctl reload` resets decoration:screen_shader, which drops the filter
--- hyprshade applied. Apply the scheduled one again after every reload.
-hl.on("config.reloaded", function()
-	exec("hyprshade auto")
-end)
-
 hl.on("hyprland.start", function()
 	-- DBus/Systemd
 	exec(
@@ -44,7 +38,10 @@ hl.on("hyprland.start", function()
 	exec("gsettings set org.gnome.desktop.interface font-name 'sans-serif 11'")
 
 	-- 外掛與自動化腳本
-	exec("hyprshade auto")
+	-- Evening colour temperature, from ../hyprsunset.conf.
+	-- Import first: the service needs WAYLAND_DISPLAY, and exec calls do not wait for each other.
+	-- hyprshade (../hyprshade.toml, ../shaders) is kept as an alternative but not started.
+	exec("systemctl --user import-environment WAYLAND_DISPLAY && systemctl --user start hyprsunset.service")
 	-- exec("hyprpm reload")
 	-- Full path: ~/.local/bin/common is not on the session PATH.
 	exec(os.getenv("HOME") .. "/.local/bin/common/byte4work-watch-dots")

@@ -9,3 +9,4 @@ uwsm
 xdg-desktop-portal-hyprland
 polkit-kde-agent
 hyprshade
+hyprsunset # evening colour temperature
