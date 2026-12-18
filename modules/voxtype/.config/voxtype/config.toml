@@ -1,6 +1,6 @@
 # voxtype user config. Only overrides live here; everything else keeps the
 # package defaults (see /etc/voxtype/config.toml for every option).
-# One-time setup (model download, service): byte4work-install-voxtype
+# One-time setup (model download, service): ~/.local/bin/install/common/byte4work-install-voxtype
 
 # Mandarin with English terms mixed in. Engines compared on one 30 s sample
 # on the 9950x, CPU, model load included (2026-12-18):

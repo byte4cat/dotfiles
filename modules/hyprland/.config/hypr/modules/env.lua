@@ -95,8 +95,6 @@ hl.env(
 		.. home
 		.. "/.local/bin/tools:"
 		.. home
-		.. "/.local/bin/install:"
-		.. home
 		.. "/.local/private/bin:"
 		.. home
 		.. "/.local/bin:"
