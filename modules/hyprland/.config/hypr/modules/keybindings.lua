@@ -47,6 +47,10 @@ hl.bind(mainMod .. " + " .. secMod .. " + C", hl.dsp.exec_cmd(myEnv.clipboardCmd
 -- Fires on release so ALT combos held with Right Alt do not toggle it.
 -- voxtype stops on its own after audio.max_duration_secs (60 s by default).
 hl.bind("ALT + Alt_R", hl.dsp.exec_cmd("voxtype record toggle"), { release = true })
+-- Hold Shift (either side) and tap Right Alt: English-only dictation with Parakeet, which
+-- is more accurate than the default Qwen3-ASR when no Chinese is spoken. voxtype loads the
+-- override model alongside the default one and keeps it loaded.
+hl.bind("ALT + SHIFT + Alt_R", hl.dsp.exec_cmd("voxtype record toggle --model parakeet-tdt-0.6b-v2"), { release = true })
 
 -- ====================
 -- 視窗微調 (HJKL 移動與縮放)
