@@ -42,7 +42,9 @@
 |---|---|---|
 | `coding.md` | 所有語言(含「註解一律用英文」) | 每次 |
 | `rust.md` | Rust | `.rs` |
-| `go.md` | Go | `.go` |
+| `go.md` | Go(不分專案類型) | `.go` |
+| `go-service.md` | Go 長駐服務(只在服務專案適用) | `.go` |
+| `go-cli.md` | Go 指令列工具(只在 CLI 專案適用) | `.go` |
 | `typescript.md` | TypeScript / JavaScript | `.ts`、`.tsx`、`.js`、`.mjs`、`.vue`… |
 | `vue.md` | Vue | `.vue`、`composables/`、`stores/` |
 | `nuxt.md` | Nuxt(只在 Nuxt 專案適用) | `nuxt.config.*`、`pages/`、`server/`… |
