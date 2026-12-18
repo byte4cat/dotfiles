@@ -131,3 +131,5 @@ scripts/vpn.sh
 .claude/
 AGENTS.md
 CLAUDE.md
+
+**/.claude/settings.local.json
