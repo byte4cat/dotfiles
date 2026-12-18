@@ -46,6 +46,7 @@ kubectl
 kwalletmanager
 libdvdcss
 libguestfs
+libreoffice-fresh # default for office documents and CSV (modules/mimeapps)
 librewolf
 libmad
 libvncserver

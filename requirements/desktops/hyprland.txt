@@ -10,3 +10,4 @@ xdg-desktop-portal-hyprland
 polkit-kde-agent
 hyprshade
 hyprsunset # evening colour temperature
+voxtype-bin # dictation on Right Alt; set up with install/common/byte4work-install-voxtype
