@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# One-time setup for voxtype dictation with Qwen3-ASR (Mandarin + English).
+# Safe to run again: every step checks its state first.
+#   1. checks the AUR package and the helper commands
+#   2. downloads the Qwen3-ASR model into voxtype's default model directory
+#   3. enables and restarts the voxtype user service
+# Qwen3-ASR runs on voxtype's GGUF engine, which every binary variant has, so
+# no ONNX variant or `voxtype setup onnx` is needed.
+# The config itself is stowed from modules/voxtype; the key binding lives in
+# modules/hyprland keybindings.lua.
+set -euo pipefail
+
+# Must match gguf.model in modules/voxtype config.toml.
+readonly MODEL="Qwen3-ASR-0.6B-Q8_0.gguf"
+readonly CONFIG_FILE="$HOME/.config/voxtype/config.toml"
+
+fail() {
+	echo "byte4work-install-voxtype: $*" >&2
+	exit 1
+}
+
+check_package() {
+	pacman -Q voxtype-bin >/dev/null 2>&1 ||
+		fail "voxtype-bin is not installed; run: yay -S voxtype-bin"
+}
+
+check_commands() {
+	local cmd missing=()
+	for cmd in opencc wtype wl-copy jq; do
+		command -v "$cmd" >/dev/null || missing+=("$cmd")
+	done
+	((${#missing[@]} == 0)) ||
+		fail "missing commands: ${missing[*]} (packages: opencc wtype wl-clipboard jq)"
+	[ -f "$CONFIG_FILE" ] ||
+		fail "$CONFIG_FILE not found; stow the voxtype module first (byte4work-sync-dotfile)"
+}
+
+model_installed() {
+	voxtype info models --json |
+		jq -e --arg model "$MODEL" \
+			'.engines.gguf.models[] | select(.name == $model and .installed)' >/dev/null
+}
+
+download_model() {
+	if model_installed; then
+		echo "model $MODEL already installed"
+		return 0
+	fi
+	echo "downloading model $MODEL"
+	voxtype setup --download --model "$MODEL" --no-post-install
+	model_installed || fail "model $MODEL still missing after download"
+}
+
+start_service() {
+	systemctl --user enable voxtype
+	# Restart so a running daemon picks up the new model and config.
+	systemctl --user restart voxtype
+	systemctl --user --no-pager status voxtype | head -n 5
+}
+
+main() {
+	check_package
+	check_commands
+	download_model
+	start_service
+	echo "done: tap Right Alt to start dictating, tap again to stop (reload Hyprland if the binding is new)"
+}
+
+main "$@"

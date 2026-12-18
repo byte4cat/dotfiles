@@ -1,0 +1,45 @@
+# voxtype user config. Only overrides live here; everything else keeps the
+# package defaults (see /etc/voxtype/config.toml for every option).
+# One-time setup (model download, service): byte4work-install-voxtype
+
+# Mandarin with English terms mixed in. Engines compared on one 30 s sample
+# on the 9950x, CPU, model load included (2026-12-18):
+#   gguf Qwen3-ASR 0.6B: 2.0 s, punctuation, near-complete accuracy (chosen)
+#   gguf Qwen3-ASR 1.7B: 4.7 s, punctuation, best accuracy
+#   paraformer:          0.8 s, no punctuation, garbles English words
+#   sensevoice:          0.7 s, punctuation, but stops after about 7 s of audio
+engine = "gguf"
+
+# Needed by `voxtype record toggle` from the Hyprland keybinding.
+state_file = "auto"
+
+[hotkey]
+# Hyprland binds a Right Alt tap instead (modules/hyprland keybindings.lua). The
+# built-in evdev hotkey is on by default and needs the input group, which lets
+# every program read every keystroke.
+enabled = false
+
+[gguf]
+model = "Qwen3-ASR-0.6B-Q8_0.gguf"
+# Must match the checkpoint's general.architecture or the model refuses to load.
+architecture = "qwen3_asr"
+# The only Vulkan device on the 9950x is the CPU's integrated GPU, which was
+# slower than the CPU itself.
+gguf_backend = "cpu"
+# "auto" lets one recording switch between Mandarin and English.
+language = "auto"
+
+[output]
+# Paste instead of typing: typed keys go through fcitx5, so with the Chinese
+# (Shuangpin) input method active the English letters turned into pinyin input.
+# A paste keystroke is not intercepted by the input method.
+mode = "paste"
+# ctrl+v in GUI apps, paste_keys_terminal (ctrl+shift+v) in terminals.
+paste_keys = "auto"
+# Put back whatever was on the clipboard before the dictation.
+restore_clipboard = true
+
+[output.post_process]
+# The model writes Simplified Chinese; s2twp converts to Traditional with
+# Taiwan phrasing (软件 -> 軟體). English passes through unchanged.
+command = "opencc -c s2twp"
