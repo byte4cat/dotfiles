@@ -43,6 +43,11 @@ end)
 -- 剪貼簿管理
 hl.bind(mainMod .. " + " .. secMod .. " + C", hl.dsp.exec_cmd(myEnv.clipboardCmd))
 
+-- Voice dictation (voxtype): tap Right Alt to start, tap again to transcribe and type.
+-- Fires on release so ALT combos held with Right Alt do not toggle it.
+-- voxtype stops on its own after audio.max_duration_secs (60 s by default).
+hl.bind("ALT + Alt_R", hl.dsp.exec_cmd("voxtype record toggle"), { release = true })
+
 -- ====================
 -- 視窗微調 (HJKL 移動與縮放)
 -- ====================
