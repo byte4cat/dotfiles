@@ -114,6 +114,64 @@ hl.window_rule({
 	pin = true,
 })
 
+-- Live2D desktop companion (~/Development/personal/vtuber/companion): sits in the
+-- bottom-right corner of the primary monitor and never takes focus
+local companion_class = "companion"
+local companion_size = { width = 320, height = 420 }
+hl.window_rule({
+	name = "companion-window",
+	match = { class = "^(" .. companion_class .. ")$" },
+	monitor = myEnv.primaryMonitor,
+	float = true,
+	pin = true,
+	no_initial_focus = true,
+	no_focus = true,
+	no_shadow = true,
+	no_blur = true,
+	border_size = 0,
+	size = { companion_size.width, companion_size.height },
+	move = {
+		"(monitor_w - " .. companion_size.width .. ")",
+		"(monitor_h - " .. companion_size.height .. ")",
+	},
+})
+
+-- The rule above only applies when the window opens. Hyprland moves the window to
+-- the other monitor when the primary one disconnects, so bring it back afterwards.
+local companion_check_pending = false
+local function return_companion_to_primary()
+	companion_check_pending = false
+	local primary = hl.get_monitor(myEnv.primaryMonitor)
+	if primary == nil then
+		return
+	end
+	for _, win in ipairs(hl.get_windows({ class = companion_class })) do
+		if win.monitor ~= nil and win.monitor.name ~= primary.name then
+			local selector = "address:" .. win.address
+			hl.dispatch(hl.dsp.window.move({ monitor = primary.name, follow = false, window = selector }))
+			hl.dispatch(hl.dsp.window.move({
+				x = primary.x + primary.width / primary.scale - companion_size.width,
+				y = primary.y + primary.height / primary.scale - companion_size.height,
+				window = selector,
+			}))
+		end
+	end
+end
+
+-- window.move_to_workspace fires before the window's monitor changes (0.57.2),
+-- window.update_rules fires after it
+hl.on("window.update_rules", function(win)
+	if companion_check_pending or win == nil or win.class ~= companion_class then
+		return
+	end
+	if win.monitor == nil or win.monitor.name == myEnv.primaryMonitor then
+		return
+	end
+	companion_check_pending = true
+	-- wait for a hotplug to settle: do not move windows while a monitor is going away
+	hl.timer(return_companion_to_primary, { timeout = 500, type = "oneshot" })
+end)
+
 -- Special Workspaces 樣式與自動分配
 -- Scratchpad (Ghostty/Tmux)
 hl.window_rule({
