@@ -1,8 +1,8 @@
 [Desktop Entry]
-Name=Live2D Companion
-Comment=Start or stop the desktop companion and its webcam face tracking
+Name=Desktop Companion
+Comment=Choose the character on the desktop, or stop it and its webcam face tracking
 Exec=/home/neil/.local/bin/tools/byte4work-companion-toggle
-Icon=/home/neil/Development/personal/vtuber/companion/models/hiyori/icon.jpg
+Icon=/home/neil/Development/personal/vtuber/companion/models/girl-neko-sailor/thumbnail.png
 Type=Application
 Terminal=false
 Categories=Utility;

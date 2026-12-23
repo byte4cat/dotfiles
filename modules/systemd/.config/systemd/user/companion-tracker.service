@@ -1,5 +1,5 @@
 [Unit]
-Description=Webcam face tracking for the Live2D companion
+Description=Webcam face tracking for the desktop companion
 # Never leave the webcam on without the companion
 BindsTo=companion.service
 After=companion.service

@@ -1,5 +1,5 @@
 [Unit]
-Description=Live2D desktop companion
+Description=Desktop companion
 After=graphical-session.target
 PartOf=graphical-session.target
 # The companion idles on its own when the tracker is not available

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Start the Live2D desktop companion and its face tracking, or stop both.
+# Start the desktop companion and its face tracking, and open its picker, which can also
+# stop them.
 set -euo pipefail
 
 readonly UNIT="companion.service"
+readonly PROGRAM="$HOME/Development/personal/vtuber/companion/src-tauri/target/release/companion"
 
-if systemctl --user --quiet is-active "$UNIT"; then
-	systemctl --user stop "$UNIT"
-else
-	systemctl --user start "$UNIT"
-fi
+# does nothing when it is running
+systemctl --user start "$UNIT"
+exec "$PROGRAM" pick

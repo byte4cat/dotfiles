@@ -114,13 +114,15 @@ hl.window_rule({
 	pin = true,
 })
 
--- Live2D desktop companion (~/Development/personal/vtuber/companion): sits in the
--- bottom-right corner of the primary monitor and never takes focus
+-- Desktop companion (~/Development/personal/vtuber/companion): sits in the
+-- bottom-right corner of the primary monitor and never takes focus. Its picker has the
+-- same class but another title, and is a normal window that floats.
 local companion_class = "companion"
+local companion_title = "companion"
 local companion_size = { width = 320, height = 420 }
 hl.window_rule({
 	name = "companion-window",
-	match = { class = "^(" .. companion_class .. ")$" },
+	match = { class = "^(" .. companion_class .. ")$", title = "^(" .. companion_title .. ")$" },
 	monitor = myEnv.primaryMonitor,
 	float = true,
 	pin = true,
@@ -136,7 +138,14 @@ hl.window_rule({
 	},
 })
 
--- The rule above only applies when the window opens. Hyprland moves the window to
+hl.window_rule({
+	name = "companion-picker",
+	match = { class = "^(" .. companion_class .. ")$", title = "^(選擇角色)$" },
+	float = true,
+	center = true,
+})
+
+-- The rule for the companion only applies when the window opens. Hyprland moves the window to
 -- the other monitor when the primary one disconnects, so bring it back afterwards.
 local companion_check_pending = false
 local function return_companion_to_primary()
@@ -146,7 +155,7 @@ local function return_companion_to_primary()
 		return
 	end
 	for _, win in ipairs(hl.get_windows({ class = companion_class })) do
-		if win.monitor ~= nil and win.monitor.name ~= primary.name then
+		if win.title == companion_title and win.monitor ~= nil and win.monitor.name ~= primary.name then
 			local selector = "address:" .. win.address
 			hl.dispatch(hl.dsp.window.move({ monitor = primary.name, follow = false, window = selector }))
 			hl.dispatch(hl.dsp.window.move({
@@ -161,7 +170,7 @@ end
 -- window.move_to_workspace fires before the window's monitor changes (0.57.2),
 -- window.update_rules fires after it
 hl.on("window.update_rules", function(win)
-	if companion_check_pending or win == nil or win.class ~= companion_class then
+	if companion_check_pending or win == nil or win.class ~= companion_class or win.title ~= companion_title then
 		return
 	end
 	if win.monitor == nil or win.monitor.name == myEnv.primaryMonitor then
