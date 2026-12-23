@@ -2,8 +2,7 @@
 Description=Desktop companion
 After=graphical-session.target
 PartOf=graphical-session.target
-# The companion idles on its own when the tracker is not available
-Wants=companion-tracker.service
+# It starts companion-tracker.service itself, unless the face tracking is turned off
 
 [Service]
 ExecStart=%h/Development/personal/vtuber/companion/src-tauri/target/release/companion
