@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Start the Live2D desktop companion and its face tracking, or stop both.
+set -euo pipefail
+
+readonly UNIT="companion.service"
+
+if systemctl --user --quiet is-active "$UNIT"; then
+	systemctl --user stop "$UNIT"
+else
+	systemctl --user start "$UNIT"
+fi

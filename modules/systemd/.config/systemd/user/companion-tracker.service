@@ -1,0 +1,17 @@
+[Unit]
+Description=Webcam face tracking for the Live2D companion
+# Never leave the webcam on without the companion
+BindsTo=companion.service
+After=companion.service
+
+[Service]
+WorkingDirectory=%h/Development/personal/vtuber/OpenSeeFace
+# glibc 2.44 refuses the executable stack of onnxruntime 1.9.0
+Environment=GLIBC_TUNABLES=glibc.rtld.execstack=2
+# Keep the frame rate up in the dark; the Brio forgets this when unplugged.
+# The leading dash ignores a failure: tracking also works without it.
+ExecStartPre=-/usr/bin/v4l2-ctl -d /dev/video0 -c exposure_dynamic_framerate=0
+ExecStart=%h/Development/personal/vtuber/OpenSeeFace/.venv/bin/python facetracker.py -c 0 -W 640 -H 480 -F 30 -v 0 --silent 1 --discard-after 0 --scan-every 0 --no-3d-adapt 1 --max-feature-updates 900
+MemoryMax=2G
+Restart=on-failure
+RestartSec=10

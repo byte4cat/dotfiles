@@ -1,0 +1,12 @@
+[Unit]
+Description=Live2D desktop companion
+After=graphical-session.target
+PartOf=graphical-session.target
+# The companion idles on its own when the tracker is not available
+Wants=companion-tracker.service
+
+[Service]
+ExecStart=%h/Development/personal/vtuber/companion/src-tauri/target/release/companion
+MemoryMax=2G
+Restart=on-failure
+RestartSec=5
