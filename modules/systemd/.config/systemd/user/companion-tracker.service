@@ -11,7 +11,7 @@ Environment=GLIBC_TUNABLES=glibc.rtld.execstack=2
 # Keep the frame rate up in the dark; the Brio forgets this when unplugged.
 # The leading dash ignores a failure: tracking also works without it.
 ExecStartPre=-/usr/bin/v4l2-ctl -d /dev/video0 -c exposure_dynamic_framerate=0
-ExecStart=%h/Development/personal/vtuber/OpenSeeFace/.venv/bin/python facetracker.py -c 0 -W 640 -H 480 -F 30 -v 0 --silent 1 --discard-after 0 --scan-every 0 --no-3d-adapt 1 --max-feature-updates 900
+ExecStart=%h/Development/personal/vtuber/OpenSeeFace/.venv/bin/python facetracker.py -c 0 -W 640 -H 480 -F 30 -v 0 --silent 1 --discard-after 0 --scan-every 0 --no-3d-adapt 1 --max-feature-updates 900 --model 4
 MemoryMax=2G
 Restart=on-failure
 RestartSec=10
