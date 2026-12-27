@@ -25,7 +25,10 @@ hl.on("hyprland.start", function()
 	exec("tomat daemon start")
 
 	-- UI 相關應用
-	exec("swaync")
+	-- Through its unit: an early notification makes D-Bus start swaync.service too,
+	-- and next to a swaync started directly that second copy fails.
+	-- Import first: the unit needs WAYLAND_DISPLAY, and exec calls do not wait for each other.
+	exec("systemctl --user import-environment WAYLAND_DISPLAY && systemctl --user start swaync.service")
 	exec("elephant")
 	exec("swayosd-server")
 

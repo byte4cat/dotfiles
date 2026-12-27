@@ -52,20 +52,28 @@ restart_process() {
 	is_running "$name" || fail "$name exited right after starting"
 }
 
+# restart_unit <unit> <process name>
+# The unit is restarted even when it is inactive, so systemd owns the process
+# again. A stray copy outside the unit (e.g. from `fcitx5 -r`) is stopped first:
+# it would keep the D-Bus name and leave the unit dead.
+restart_unit() {
+	local unit=$1 name=$2
+	systemctl --user stop "$unit" || fail "failed to stop $unit"
+	stop_process "$name"
+	# Clear the start limit left by earlier failures; nothing to clear is fine.
+	systemctl --user reset-failed "$unit" 2>/dev/null || true
+	systemctl --user start "$unit" || fail "failed to start $unit"
+	sleep "$START_CHECK_SECS"
+	is_running "$name" || fail "$name exited right after starting"
+}
+
 restart_input_method() {
 	# Sessions without the XDG autostart unit get a detached process instead.
 	if ! systemctl --user cat "$FCITX_UNIT" >/dev/null 2>&1; then
 		restart_process fcitx5 fcitx5 -d
 		return
 	fi
-	# The unit is restarted even when it is inactive, so systemd owns fcitx5
-	# again. A stray fcitx5 outside the unit (e.g. from `fcitx5 -r`) is stopped
-	# first: it would take over the D-Bus name and leave the unit dead.
-	systemctl --user stop "$FCITX_UNIT" || fail "failed to stop $FCITX_UNIT"
-	stop_process fcitx5
-	systemctl --user start "$FCITX_UNIT" || fail "failed to start $FCITX_UNIT"
-	sleep "$START_CHECK_SECS"
-	is_running fcitx5 || fail "fcitx5 exited right after starting"
+	restart_unit "$FCITX_UNIT" fcitx5
 }
 
 main() {
@@ -74,7 +82,7 @@ main() {
 
 	case "$target" in
 	quickshell) restart_process quickshell quickshell --config "$HOME/.config/quickshell/${desktop,,}/" ;;
-	notifications) restart_process swaync swaync ;;
+	notifications) restart_unit swaync.service swaync ;;
 	osd) restart_process swayosd-server swayosd-server ;;
 	launcher) restart_process elephant elephant ;;
 	input-method) restart_input_method ;;
