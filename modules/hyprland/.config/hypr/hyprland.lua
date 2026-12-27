@@ -24,6 +24,7 @@ local modules = {
 	"looknfeel.lua",
 	"cursor.lua",
 	"input.lua",
+	"keyboard.lua",
 	"permission.lua",
 	"window_rule.lua",
 	"keybindings.lua",

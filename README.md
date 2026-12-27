@@ -87,8 +87,8 @@ To add or remove packages, edit these files. Run `./bin/sync_pkgs` to compare th
 ### Install choices per machine
 
 `requirements/hosts/<hostname>.conf` records what a machine installs: device
-type, desktops, login screen, features and the optional apps it leaves out
-(`exclude`). `lib/host_config` describes the keys.
+type, desktops, login screen, features, built-in keyboard and the optional apps
+it leaves out (`exclude`). `lib/host_config` describes the keys.
 
 - The first `./install` on a machine asks with checkbox menus (Tab or `x` toggles, `a` selects all, Enter confirms) and writes the file. Commit it to keep the choices.
 - With the file in place, `./install` shows the choices, asks once and runs without further questions.
@@ -113,6 +113,7 @@ address (`-p 0.0.0.0:8080:80`) to open one.
 
 - The bar shows the battery; hover for the charge rate and time left, click the profile icon to switch the power profile.
 - The quick menu has the charge limit and the external monitor modes.
+- The install menu can turn Caps Lock into Ctrl and swap Win and Alt on the built-in keyboard (Hyprland only). To change it later, run `./bin/configure_host` and `hyprctl reload`.
 - Fingerprint reader: run `fprintd-enroll` once; the lock screen then accepts it next to the password.
 - Firmware updates are never installed automatically: `fwupdmgr refresh && fwupdmgr get-updates`, then `fwupdmgr update`.
 

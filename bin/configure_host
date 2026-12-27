@@ -72,7 +72,7 @@ detect_login() {
 use_defaults() {
 	local feature
 	host_config=([device]=$(detect_device) [desktops]=hyprland [login]=$(detect_login)
-	[optional_apps]=yes [exclude]="")
+	[keyboard]="" [optional_apps]=yes [exclude]="")
 	for feature in "${FEATURES[@]}"; do
 		host_config["$feature"]=yes
 	done
@@ -100,6 +100,19 @@ choose_features() {
 		host_config["$feature"]=no
 		! contains "$feature" "${chosen[@]}" || host_config["$feature"]=yes
 	done
+}
+
+# choose_keyboard: only laptops have a built-in keyboard, and only the Hyprland
+# config reads the choice.
+choose_keyboard() {
+	local desktops saved answer chosen=()
+	read -ra desktops <<<"${host_config[desktops]}"
+	read -ra saved <<<"${host_config[keyboard]:-}"
+	host_config[keyboard]=""
+	[[ "${host_config[device]}" == laptop ]] && contains hyprland "${desktops[@]}" || return 0
+	answer=$(choose_many "Built-in keyboard, optional" "$(join "${saved[@]}")" "${KEYBOARD_OPTIONS[@]}")
+	[[ -z "$answer" ]] || mapfile -t chosen <<<"$answer"
+	host_config[keyboard]="${chosen[*]}"
 }
 
 # choose_apps: tick the optional apps to install. The unticked ones go into
@@ -150,6 +163,7 @@ main() {
 	choose_desktops
 	host_config[login]=$(choose_one "Login screen; keep: leave it as it is" "${host_config[login]}" "${LOGINS[@]}")
 	choose_features
+	choose_keyboard
 	choose_apps
 
 	save_host_config

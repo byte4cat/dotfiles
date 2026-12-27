@@ -10,6 +10,9 @@
 #   login          sddm | ly | keep (leave the login screen as it is)
 #   network, bluetooth, docker, fail2ban, power
 #                  yes | no: requirements/features/<name>.txt and its service
+#   keyboard       names from KEYBOARD_OPTIONS for a laptop's own keyboard, separated
+#                  by spaces; may be missing. Hyprland reads this line itself
+#                  (modules/keyboard.lua)
 #   optional_apps  yes | no: apps.txt, aur-apps.txt and the devices/ list
 #   exclude        packages this machine never installs, separated by spaces;
 #                  packages in base.txt cannot be excluded
@@ -21,6 +24,9 @@ readonly DESKTOPS=(hyprland sway i3)
 readonly LOGINS=(sddm ly keep)
 # Each has a requirements/features/<name>.txt.
 readonly FEATURES=(network bluetooth docker fail2ban power)
+
+# modules/hyprland/.config/hypr/modules/keyboard.lua maps these to XKB options.
+readonly KEYBOARD_OPTIONS=(caps-to-ctrl swap-win-alt)
 
 # Filled by load_host_config, or by bin/configure_host before saving.
 declare -A host_config=()
@@ -42,7 +48,7 @@ host_config_file() {
 # validate_host_config <file name for messages>: check host_config once, so the
 # rest of the scripts can trust it.
 validate_host_config() {
-	local file="$1" key desktop desktops
+	local file="$1" key desktop desktops option options
 	for key in device desktops login "${FEATURES[@]}" optional_apps; do
 		[[ -n "${host_config[$key]:-}" ]] || error "$file: \"$key\" is missing or empty."
 	done
@@ -54,6 +60,11 @@ validate_host_config() {
 	for desktop in "${desktops[@]}"; do
 		contains "$desktop" "${DESKTOPS[@]}" ||
 			error "$file: unknown desktop \"$desktop\" (expected: ${DESKTOPS[*]})."
+	done
+	read -ra options <<<"${host_config[keyboard]:-}"
+	for option in "${options[@]}"; do
+		contains "$option" "${KEYBOARD_OPTIONS[@]}" ||
+			error "$file: unknown keyboard option \"$option\" (expected: ${KEYBOARD_OPTIONS[*]})."
 	done
 	for key in "${FEATURES[@]}" optional_apps; do
 		contains "${host_config[$key]}" yes no ||
@@ -74,7 +85,7 @@ load_host_config() {
 		[[ "$line" == *=* ]] || error "$file: expected key=value, got \"$line\"."
 		read -r key <<<"${line%%=*}"
 		read -r value <<<"${line#*=}"
-		contains "$key" device desktops login "${FEATURES[@]}" optional_apps exclude ||
+		contains "$key" device desktops login "${FEATURES[@]}" keyboard optional_apps exclude ||
 			error "$file: unknown key \"$key\"."
 		host_config["$key"]="$value"
 	done <"$file"
@@ -88,7 +99,7 @@ save_host_config() {
 	{
 		echo "# Install choices for the host \"$(detect_host)\". Written by bin/configure_host;"
 		echo "# the keys are described in lib/host_config."
-		for key in device desktops login "${FEATURES[@]}" optional_apps exclude; do
+		for key in device desktops login "${FEATURES[@]}" keyboard optional_apps exclude; do
 			echo "$key=${host_config[$key]:-}"
 		done
 	} >"$file"
@@ -96,7 +107,7 @@ save_host_config() {
 
 print_host_config() {
 	local key
-	for key in device desktops login "${FEATURES[@]}" optional_apps exclude; do
+	for key in device desktops login "${FEATURES[@]}" keyboard optional_apps exclude; do
 		printf '  %-14s %s\n' "$key" "${host_config[$key]:--}"
 	done
 }
