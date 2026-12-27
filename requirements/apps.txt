@@ -32,7 +32,6 @@ mosh
 nano
 networkmanager-openvpn
 nmap
-obsidian
 openbsd-netcat
 perl-image-exiftool
 pgcli
