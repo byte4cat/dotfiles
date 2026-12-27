@@ -10,6 +10,11 @@ if is_ssh or os.getenv("TMUX") then
 	end)
 
 	local function osc52_copy(lines, _)
+		-- Over plain ssh, "tmux display" would name another session's terminal.
+		if not os.getenv("TMUX") then
+			require("vim.ui.clipboard.osc52").copy("+")(lines)
+			return
+		end
 		local text = table.concat(lines, "\n")
 		local encoded = vim.base64.encode(text)
 		local tty = vim.fn.system('tmux display -p "#{client_tty}"'):gsub("%s+", "")
