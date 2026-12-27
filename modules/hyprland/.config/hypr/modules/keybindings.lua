@@ -117,18 +117,24 @@ for i = 1, 9 do
 	hl.workspace_rule({ workspace = tostring(i), monitor = myEnv.primaryMonitor })
 end
 -- SUPER+0 的 Agent 總覽(Herdr):左側直立螢幕,關掉後再切回來會自動重開
-hl.workspace_rule({
-	workspace = "10",
-	monitor = myEnv.secondaryMonitor,
-	on_created_empty = myEnv.herdr,
-})
+hl.workspace_rule({ workspace = "10", monitor = myEnv.secondaryMonitor })
 
 -- 動態創建 Special Workspaces 的空白預設
-hl.workspace_rule({
-	workspace = "special:scratchpad-term",
-	on_created_empty = myEnv.scratchpad,
-})
-hl.workspace_rule({ workspace = "special:music", on_created_empty = "[float] " .. myEnv.music })
+-- Programs opened when their workspace is created without a window, keyed by workspace name.
+local open_when_empty = {
+	["10"] = { cmd = myEnv.herdr },
+	["special:scratchpad-term"] = { cmd = myEnv.scratchpad },
+	["special:music"] = { cmd = myEnv.music, float = true },
+}
+-- Not workspace.created_early: it fires before a window that is opened on or moved to
+-- the new workspace arrives, so is_empty is always true there (0.57.2).
+hl.on("workspace.created", function(workspace)
+	local program = open_when_empty[workspace.name]
+	if program == nil or not workspace.is_empty then
+		return
+	end
+	hl.exec_cmd(program.cmd, { workspace = workspace.name, float = program.float })
+end)
 hl.workspace_rule({ workspace = "special:temp-s" })
 -- SUPER+X 的聊天視窗（Signal / LINE / WeChat…）：像 i3 一樣橫向排排站
 -- (stacked top to bottom on the portrait monitor; see the SUPER+X binding)
@@ -138,12 +144,7 @@ hl.workspace_rule({ workspace = "special:msg", layout = "scrolling" })
 -- （looknfeel.lua 的 scrolling.column_width），視窗多時用 SUPER+滾輪 或 SUPER+H/L 捲動。
 
 hl.workspace_rule({ workspace = "special:temp-i" })
--- SUPER+O 的瀏覽器:固定在左側直立螢幕,關掉後再按會自動重開
-hl.workspace_rule({
-	workspace = "special:temp-o",
-	monitor = myEnv.secondaryMonitor,
-	on_created_empty = myEnv.browser,
-})
+hl.workspace_rule({ workspace = "special:temp-o", monitor = myEnv.secondaryMonitor })
 
 -- 常規 1-10 快捷鍵綁定
 for i = 1, 10 do
