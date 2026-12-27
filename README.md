@@ -98,6 +98,17 @@ type, desktops, login screen, features and the optional apps it leaves out
 Turning something off never uninstalls it. An optional app that fails to
 install is reported at the end instead of stopping the install.
 
+### Firewall
+
+`ufw` is installed on every machine. The installer turns it on with incoming
+connections blocked, except LocalSend, SSH when `sshd` is enabled, and Sunshine
+from private networks where it is installed. A firewall that is already on keeps
+its rules.
+
+Ports that Docker publishes bypass ufw. On laptops the installer therefore writes
+`/etc/docker/daemon.json` so that they listen on 127.0.0.1 only; publish with an
+address (`-p 0.0.0.0:8080:80`) to open one.
+
 ### Laptops
 
 - The bar shows the battery; hover for the charge rate and time left, click the profile icon to switch the power profile.

@@ -93,7 +93,6 @@ ttf-0xproto-nerd
 ttf-firacode-nerd
 ttf-roboto-mono
 ttyd
-ufw
 unixodbc
 virt-viewer
 viu

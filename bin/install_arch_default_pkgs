@@ -23,6 +23,7 @@ source "$DOTFILES_DIR/lib/host_config"
 readonly SDDM_THEME=sddm-astronaut-theme
 readonly SDDM_THEME_STYLE=cyberpunk
 readonly LY_TTY=tty2
+readonly PRIVATE_NETWORKS=(10.0.0.0/8 172.16.0.0/12 192.168.0.0/16)
 
 # The AUR resets connections when yay clones many PKGBUILDs at once, which fails
 # the whole list; a test VM needed three attempts for aur.txt (2026-12-27).
@@ -239,8 +240,72 @@ kernel_is_current() {
 	[[ -d "/usr/lib/modules/$(uname -r)" ]]
 }
 
+# setup_firewall: block incoming connections, except for the servers this
+# machine runs. A firewall that is already on keeps its own rules.
+setup_firewall() {
+	if [[ "$(sudo ufw status)" == "Status: active"* ]] || grep -qx 'ENABLED=yes' /etc/ufw/ufw.conf; then
+		info "The firewall is already set up; leaving its rules alone."
+		sudo systemctl enable ufw
+		return 0
+	fi
+	info "Setting up the firewall"
+	sudo ufw default deny incoming
+	sudo ufw default allow outgoing
+	# Do not lock out a machine that is reached, or installed, over SSH.
+	if systemctl is-enabled --quiet sshd || systemctl is-active --quiet sshd; then
+		sudo ufw allow 22/tcp comment ssh
+	fi
+	local pkgs network
+	pkgs=$(selected_pkgs)
+	if grep -qx localsend-bin <<<"$pkgs"; then
+		sudo ufw allow 53317/tcp comment localsend
+		sudo ufw allow 53317/udp comment localsend
+	fi
+	if grep -qx sunshine <<<"$pkgs"; then
+		# Ports from the Sunshine docs; private networks only. The web UI (47990)
+		# stays closed: it is used on the machine itself.
+		for network in "${PRIVATE_NETWORKS[@]}"; do
+			sudo ufw allow proto tcp from "$network" to any port 47984,47989,48010 comment sunshine
+			sudo ufw allow proto udp from "$network" to any port 47998:48000 comment sunshine
+		done
+	fi
+	if kernel_is_current; then
+		sudo ufw --force enable
+	else
+		# ufw cannot load its rules now; this is the switch its service reads.
+		sudo sed -i 's/^ENABLED=no$/ENABLED=yes/' /etc/ufw/ufw.conf
+		warn "The kernel was upgraded; the firewall will start after a reboot."
+	fi
+	sudo systemctl enable ufw
+}
+
+# keep_docker_ports_local: ports that docker publishes bypass ufw, so a laptop on
+# a public network would offer its containers to everyone there. Publish them on
+# 127.0.0.1 unless a container names another address. "ip" covers the default
+# bridge, "default-network-opts" the networks that compose creates.
+keep_docker_ports_local() {
+	local file=/etc/docker/daemon.json
+	if [[ -e "$file" ]]; then
+		info "$file exists; leaving it alone."
+		return 0
+	fi
+	sudo install -d /etc/docker
+	sudo tee "$file" >/dev/null <<-'JSON'
+		{
+		  "ip": "127.0.0.1",
+		  "default-network-opts": {
+		    "bridge": { "com.docker.network.bridge.host_binding_ipv4": "127.0.0.1" }
+		  }
+		}
+	JSON
+	# A running docker reads the file only when it starts. After a kernel upgrade
+	# it cannot start again before the reboot, which applies the file anyway.
+	! kernel_is_current || sudo systemctl try-restart docker
+}
+
 setup_docker() {
 	info "Setting up docker environment"
+	[[ "${host_config[device]}" != laptop ]] || keep_docker_ports_local
 	# After the full upgrade replaces the kernel, the running kernel's modules
 	# are gone until a reboot, and docker cannot load its netfilter modules.
 	# Enable it then, so it starts on the next boot, instead of failing here.
@@ -345,6 +410,12 @@ print_summary() {
 			warn "$service is NOT running!"
 		fi
 	done
+	# ufw.service counts as active even when the firewall is off, so ask ufw.
+	if [[ "$(sudo ufw status)" == "Status: active"* ]]; then
+		success "The firewall is on."
+	else
+		warn "The firewall is NOT on!"
+	fi
 	if ((${#failed_optional[@]} > 0)); then
 		warn "Optional apps that could not be installed: ${failed_optional[*]}"
 	fi
@@ -376,7 +447,9 @@ main() {
 	pacman_install base.txt
 	install_yay
 	install_host_packages
-	sudo systemctl enable --now cronie
+	# fstrim.timer tells the SSD once a week which blocks are free.
+	sudo systemctl enable --now cronie fstrim.timer
+	setup_firewall
 
 	info "=== [2/6] Developer Tooling ==="
 	pacman_install dev.txt

@@ -22,6 +22,7 @@ pipewire-alsa
 pipewire-jack
 gst-plugin-pipewire
 openssh
+ufw # firewall; bin/install_arch_default_pkgs sets it up
 cronie
 zram-generator
 timeshift
