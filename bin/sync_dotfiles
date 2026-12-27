@@ -166,8 +166,13 @@ link_librewolf_css() {
 		"*.default-default" "$DOTFILES_DIR/modules/librewolf/chrome"
 }
 
+# Firefox 147+ may use the XDG location; older installs use ~/.mozilla.
 link_firefox_css() {
-	link_browser_chrome "Firefox" "$HOME/.mozilla/firefox" \
+	local profiles_dir="$HOME/.config/mozilla/firefox"
+	if [ -d "$HOME/.mozilla/firefox" ]; then
+		profiles_dir="$HOME/.mozilla/firefox"
+	fi
+	link_browser_chrome "Firefox" "$profiles_dir" \
 		"*.default-release" "$DOTFILES_DIR/modules/firefox/chrome"
 }
 
