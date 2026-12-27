@@ -10,6 +10,34 @@ local p = {}
 p.mainMod = "SUPER"
 p.secMod = "ALT" -- Sets "Alt" key as secondary modifier
 
+-- session_path: our own bin directories in front of the login PATH. Keep the login
+-- PATH: packages add directories to it in /etc/profile.d (rustup's rust-analyzer).
+-- Duplicates are dropped because a config reload reads back the PATH set here.
+local function session_path()
+	local dirs, seen = {}, {}
+	local function add(dir)
+		if dir ~= "" and not seen[dir] then
+			seen[dir] = true
+			table.insert(dirs, dir)
+		end
+	end
+	for _, dir in ipairs({
+		"/.local/bin/wayland",
+		"/.local/bin/common",
+		"/.local/bin/hyprland",
+		"/.local/bin/tools",
+		"/.local/private/bin",
+		"/.local/bin",
+		"/.cargo/bin",
+	}) do
+		add(home .. dir)
+	end
+	for dir in (os.getenv("PATH") or "/usr/local/bin:/usr/bin"):gmatch("[^:]+") do
+		add(dir)
+	end
+	return table.concat(dirs, ":")
+end
+
 -- builtin_panel: the name of a laptop's own screen, or nil on a desktop
 local function builtin_panel()
 	for card = 0, 3 do
@@ -101,23 +129,7 @@ hl.env("HYPRSHOT_DIR", home .. "/Pictures/Screenshots")
 hl.env("SCREENSHOT_DIR", home .. "/Pictures/Screenshots")
 
 hl.env("TERMINAL", p.terminal)
-hl.env(
-	"PATH",
-	home
-		.. "/.local/bin/wayland:"
-		.. home
-		.. "/.local/bin/common:"
-		.. home
-		.. "/.local/bin/hyprland:"
-		.. home
-		.. "/.local/bin/tools:"
-		.. home
-		.. "/.local/private/bin:"
-		.. home
-		.. "/.local/bin:"
-		.. home
-		.. "/.cargo/bin:/usr/local/bin:/usr/bin"
-)
+hl.env("PATH", session_path())
 
 hl.env("GDK_BACKEND", "wayland")
 hl.env("QT_QPA_PLATFORM", "wayland")
