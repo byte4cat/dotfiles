@@ -506,6 +506,17 @@ ShellRoot {
 						color: root.colMuted
 					}
 
+					Battery {
+						colFg: root.colFg
+						colMuted: root.colMuted
+						colBg: root.colBg
+						colNormal: root.colCyan
+						colCharging: root.colYellow
+						colLow: root.colRed
+						fontFamily: root.fontFamily
+						fontSize: root.fontSize
+					}
+
 					Text {
 						id: clockText
 						text: Qt.formatDateTime(new Date(), "ddd, MMM dd - HH:mm")

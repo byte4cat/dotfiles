@@ -1,0 +1,3 @@
+# Monitor for the password field and the labels of the hyprlock themes. Empty
+# shows them on every monitor; a wrong name hides the password field.
+$lockMonitor =

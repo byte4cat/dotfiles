@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Turn the battery's charge limit on or off. UPower stops charging at the
+# threshold it has for this laptop (about 80%) and keeps the setting.
+#
+# Usage: byte4work-charge-limit toggle|status
+set -euo pipefail
+
+readonly BUS=org.freedesktop.UPower
+
+# shellcheck source=../../lib/byte4work/log.sh
+source "$HOME/.local/lib/byte4work/log.sh"
+
+fail() {
+	log_error "$1"
+	notify-send -u critical "Charge Limit" "$1"
+	exit 1
+}
+
+# property <device path> <name>
+property() {
+	busctl get-property "$BUS" "$1" "$BUS.Device" "$2" | cut -d' ' -f2-
+}
+
+# find_battery: print the first battery whose charge limit UPower can set
+find_battery() {
+	local path
+	while IFS= read -r path; do
+		if [[ "$(property "$path" ChargeThresholdSupported)" == true ]]; then
+			echo "$path"
+			return 0
+		fi
+	done < <(upower --enumerate | grep '/battery_')
+	return 1
+}
+
+main() {
+	local battery enabled target=true
+	battery=$(find_battery) || fail "This machine has no battery with a charge limit."
+	enabled=$(property "$battery" ChargeThresholdEnabled)
+	case "${1:-}" in
+	status)
+		echo "enabled: $enabled, stops at $(property "$battery" ChargeEndThreshold)%"
+		;;
+	toggle)
+		[[ "$enabled" != true ]] || target=false
+		busctl call "$BUS" "$battery" "$BUS.Device" EnableChargeThreshold b "$target" >/dev/null ||
+			fail "UPower refused to change the charge limit."
+		if [[ "$target" == true ]]; then
+			notify-send "Charge Limit" "On: charging stops at $(property "$battery" ChargeEndThreshold)%."
+		else
+			notify-send "Charge Limit" "Off: charges to 100%."
+		fi
+		;;
+	*)
+		echo "usage: ${0##*/} toggle|status" >&2
+		exit 2
+		;;
+	esac
+}
+
+main "$@"

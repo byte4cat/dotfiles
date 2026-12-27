@@ -46,8 +46,6 @@ ShellRoot {
 	property int memUsage: 0
 	property int diskUsage: 0
 	property int volumeLevel: 0
-	property int batteryLevel: 0
-	property bool isCharging: false
 	property string activeWindow: "Window"
 	property string currentLayout: "Tile"
 
@@ -147,26 +145,6 @@ ShellRoot {
 		Component.onCompleted: running = true
 	}
 
-	// Battery level & status
-	Process {
-		id: batProc
-		command: ["sh", "-c", "echo \"$(cat /sys/class/power_supply/BAT0/capacity 2>/dev/null)\"; echo \"$(cat /sys/class/power_supply/BAT0/status 2>/dev/null)\""]
-		stdout: SplitParser {
-			onRead: data => {
-				if (!data) return
-				var lines = data.trim().split("\n")
-				if (lines.length >= 1) {
-					var cap = parseInt(lines[0])
-					if (!isNaN(cap)) batteryLevel = cap
-				}
-				if (lines.length >= 2) {
-					isCharging = lines[1].trim() === "Charging"
-				}
-			}
-		}
-		Component.onCompleted: running = true
-	}
-
 	// Active window title
 	Process {
 		id: windowProc
@@ -205,7 +183,6 @@ ShellRoot {
 			memProc.running = true
 			diskProc.running = true
 			volProc.running = true
-			batProc.running = true
 		}
 	}
 
@@ -547,23 +524,15 @@ ShellRoot {
 						color: root.colMuted
 					}
 
-					// Battery widget
-					Text {
-						text: (isCharging ? "󰂄 " : "󰁹 ") + batteryLevel + "%"
-						color: batteryLevel <= 20 && !isCharging ? root.colRed : (isCharging ? root.colYellow : root.colCyan)
-						font.pixelSize: root.fontSize
-						font.family: root.fontFamily
-						font.bold: true
-						Layout.rightMargin: 8
-					}
-
-					Rectangle {
-						Layout.preferredWidth: 1
-						Layout.preferredHeight: 16
-						Layout.alignment: Qt.AlignVCenter
-						Layout.leftMargin: 0
-						Layout.rightMargin: 8
-						color: root.colMuted
+					Battery {
+						colFg: root.colFg
+						colMuted: root.colMuted
+						colBg: root.colBg
+						colNormal: root.colCyan
+						colCharging: root.colYellow
+						colLow: root.colRed
+						fontFamily: root.fontFamily
+						fontSize: root.fontSize
 					}
 
 					Text {

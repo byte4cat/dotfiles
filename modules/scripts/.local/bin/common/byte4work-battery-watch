@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Laptop battery watcher, started with the desktop. Exits at once on a machine
+# without a laptop battery.
+#   - notifies at LOW_PERCENT and CRITICAL_PERCENT while discharging, and when full
+#   - power-saver profile on battery, balanced on the charger; a profile picked
+#     by hand stays until the charger is plugged in or out the next time
+set -euo pipefail
+
+readonly LOW_PERCENT=20
+readonly CRITICAL_PERCENT=10
+
+# shellcheck source=../../lib/byte4work/log.sh
+source "$HOME/.local/lib/byte4work/log.sh"
+# shellcheck source=../../lib/byte4work/power.sh
+source "$HOME/.local/lib/byte4work/power.sh"
+
+last_source=""
+# The warning already shown: none, low, critical or full.
+last_warning=none
+
+set_profile() {
+	command -v powerprofilesctl >/dev/null || return 0
+	if powerprofilesctl set "$1"; then
+		log_info "power profile: $1"
+	else
+		log_error "failed to set the power profile $1"
+	fi
+}
+
+# warn <level> <urgency> <title> <text>: notify once per level
+warn() {
+	[[ "$last_warning" != "$1" ]] || return 0
+	last_warning="$1"
+	log_info "$3: $4"
+	# Without a notification daemon there is nothing to show; keep watching.
+	notify-send -a Battery -u "$2" "$3" "$4" || true
+}
+
+check() {
+	local battery="$1" percent status source=charger
+	# Right after a resume the values may not be readable for a moment.
+	if ! percent=$(cat "$battery/capacity") || ! status=$(cat "$battery/status"); then
+		log_error "failed to read $battery; trying again on the next change"
+		return 0
+	fi
+	! on_battery || source=battery
+
+	if [[ "$source" != "$last_source" ]]; then
+		last_source="$source"
+		last_warning=none
+		if [[ "$source" == battery ]]; then
+			set_profile power-saver
+		else
+			set_profile balanced
+		fi
+	fi
+
+	if [[ "$source" == charger ]]; then
+		[[ "$status" != Full ]] || warn full low "Battery full" "You can unplug the charger."
+	elif ((percent <= CRITICAL_PERCENT)); then
+		warn critical critical "Battery critical: $percent%" "Plug in the charger now."
+	elif ((percent <= LOW_PERCENT)); then
+		warn low normal "Battery low: $percent%" "Plug in the charger soon."
+	fi
+}
+
+main() {
+	local battery _
+	battery=$(laptop_battery) || exit 0
+	# One watcher is enough, also after logging out and in again.
+	exec 9>"$XDG_RUNTIME_DIR/byte4work-battery-watch.lock"
+	flock -n 9 || exit 0
+	check "$battery"
+	# Each line is a change UPower saw (level, charger); the values come from sysfs.
+	while read -r _; do
+		check "$battery"
+	done < <(upower --monitor 9>&-)
+	log_error "upower --monitor ended; battery warnings stopped"
+	exit 1
+}
+
+main "$@"

@@ -308,6 +308,12 @@ local br_down_cmd = swayosd_exec("--brightness -5")
 hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd(br_up_cmd), { locked = true, repeating = true })
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(br_down_cmd), { locked = true, repeating = true })
 
+-- Laptop lid. logind suspends when no external monitor is connected and ignores
+-- the lid when one is; then only the built-in panel is turned off.
+local displays_cmd = os.getenv("HOME") .. "/.local/bin/hyprland/byte4work-displays "
+hl.bind("switch:on:Lid Switch", hl.dsp.exec_cmd(displays_cmd .. "lid-close"), { locked = true })
+hl.bind("switch:off:Lid Switch", hl.dsp.exec_cmd(displays_cmd .. "lid-open"), { locked = true })
+
 -- Playerctl 串流控制
 hl.bind("XF86AudioNext", hl.dsp.exec_cmd("playerctl next"), { locked = true })
 hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"), { locked = true })

@@ -29,6 +29,9 @@ hl.on("hyprland.start", function()
 	exec("elephant")
 	exec("swayosd-server")
 
+	-- Laptop battery warnings and power profile; exits on machines without a battery.
+	exec(os.getenv("HOME") .. "/.local/bin/common/byte4work-battery-watch")
+
 	-- 剪貼簿管理
 	exec("wl-paste --type text --watch cliphist store")
 

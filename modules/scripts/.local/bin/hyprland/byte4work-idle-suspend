@@ -6,8 +6,12 @@
 #     hooks in ~/.claude/settings.json touch the marker)
 #   - an established SSH connection
 #   - a model loaded in Ollama (it unloads after 5 min of no requests)
-# hypridle.conf runs "start" on timeout and "cancel" on resume (local input is back).
+# hypridle.conf runs "start" on timeout and "cancel" on resume (local input is back),
+# and "start-on-battery" after a shorter timeout that only counts without a charger.
 set -euo pipefail
+
+# shellcheck source=../../lib/byte4work/power.sh
+source "$HOME/.local/lib/byte4work/power.sh"
 
 # Same as hypridle's suspend timeout, so Claude gets the same 30 min as local input.
 readonly CLAUDE_IDLE_SECS=1800
@@ -79,6 +83,9 @@ start)
 	# Detach so hypridle does not wait on the loop.
 	setsid -f "$0" run >/dev/null 2>&1 </dev/null
 	;;
+start-on-battery)
+	! on_battery || exec "$0" start
+	;;
 cancel)
 	cancel
 	;;
@@ -89,7 +96,7 @@ status)
 	if reason=$(busy_reason "$(date +%s)"); then echo "busy: $reason"; else echo "idle"; fi
 	;;
 *)
-	echo "usage: ${0##*/} start|cancel|status" >&2
+	echo "usage: ${0##*/} start|start-on-battery|cancel|status" >&2
 	exit 2
 	;;
 esac

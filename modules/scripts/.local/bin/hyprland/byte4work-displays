@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# Laptop panel and external monitors on Hyprland.
+#
+# Usage: byte4work-displays menu        pick a mode (MENU_BACKEND=walker|wofi)
+#        byte4work-displays internal|external|extend|mirror
+#        byte4work-displays lid-close   turn the panel off if another monitor is on;
+#                                       without one, logind suspends the laptop
+#        byte4work-displays lid-open    turn the panel on again
+set -euo pipefail
+
+# shellcheck source=../../lib/byte4work/log.sh
+source "$HOME/.local/lib/byte4work/log.sh"
+# shellcheck source=../../lib/byte4work/menu.sh
+source "$HOME/.local/lib/byte4work/menu.sh"
+
+fail() {
+	log_error "$1"
+	notify-send -u critical "Displays" "$1"
+	exit 1
+}
+
+monitors() {
+	hyprctl -j monitors all
+}
+
+# internal_panel: laptop panels are eDP (rarely LVDS or DSI)
+internal_panel() {
+	monitors | jq -r 'first(.[].name | select(test("^(eDP|LVDS|DSI)"))) // empty'
+}
+
+external_monitors() {
+	monitors | jq -r '.[].name | select(test("^(eDP|LVDS|DSI)") | not)'
+}
+
+# active_externals: without "all", hyprctl leaves out monitors that are turned off
+active_externals() {
+	hyprctl -j monitors | jq -r '.[].name | select(test("^(eDP|LVDS|DSI)") | not)'
+}
+
+# set_monitor <name> <Lua fields>
+set_monitor() {
+	local result
+	result=$(hyprctl eval "hl.monitor({ output = \"$1\", $2 })")
+	[[ "$result" == ok ]] || fail "Could not change $1: $result"
+	log_info "$1: $2"
+}
+
+turn_off() {
+	set_monitor "$1" "disabled = true"
+}
+
+# extend: every monitor on, with the modes and positions from monitor.lua
+extend() {
+	hyprctl reload >/dev/null
+}
+
+apply() {
+	local panel="$1" mode="$2" name externals=()
+	mapfile -t externals < <(external_monitors)
+	((${#externals[@]} > 0)) || [[ "$mode" == internal || "$mode" == extend ]] ||
+		fail "No external monitor is connected."
+
+	# Start from the configured layout, so a mode does not depend on the last one.
+	extend
+	case "$mode" in
+	extend) ;;
+	internal)
+		for name in "${externals[@]}"; do turn_off "$name"; done
+		;;
+	external) turn_off "$panel" ;;
+	mirror)
+		for name in "${externals[@]}"; do
+			set_monitor "$name" "mode = \"preferred\", position = \"auto\", scale = 1, mirror = \"$panel\""
+		done
+		;;
+	esac
+}
+
+main() {
+	local mode="${1:-}" panel choice
+	case "$mode" in
+	menu | internal | external | extend | mirror | lid-close | lid-open) ;;
+	*)
+		echo "usage: ${0##*/} menu|internal|external|extend|mirror|lid-close|lid-open" >&2
+		exit 2
+		;;
+	esac
+
+	panel=$(internal_panel)
+	if [[ -z "$panel" ]]; then
+		# A desktop has no lid; nothing to do.
+		[[ "$mode" != lid-* ]] || exit 0
+		fail "This machine has no built-in panel."
+	fi
+
+	case "$mode" in
+	menu)
+		choice=$(printf '%s\n' "Extend" "Internal only" "External only" "Mirror" | menu "Displays…") || exit 0
+		[[ -n "$choice" ]] || exit 0
+		choice="${choice,,}"
+		apply "$panel" "${choice% only}"
+		;;
+	lid-close) [[ -z "$(active_externals)" ]] || turn_off "$panel" ;;
+	# Keep the chosen mode when closing the lid did not turn the panel off.
+	lid-open) [[ "$(monitors | jq --arg name "$panel" '.[] | select(.name == $name) | .disabled')" != true ]] || extend ;;
+	*) apply "$panel" "$mode" ;;
+	esac
+}
+
+main "$@"

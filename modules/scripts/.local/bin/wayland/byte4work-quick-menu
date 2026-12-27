@@ -26,6 +26,8 @@ source "$HOME/.local/lib/byte4work/menu.sh"
 LOG_TAG="byte4work-quick-menu-${MENU_BACKEND}"
 # shellcheck source=../../lib/byte4work/log.sh
 source "$HOME/.local/lib/byte4work/log.sh"
+# shellcheck source=../../lib/byte4work/power.sh
+source "$HOME/.local/lib/byte4work/power.sh"
 
 # =========================================================
 # 1. UI layer
@@ -353,6 +355,18 @@ action_power_profile() {
 	fi
 }
 
+action_charge_limit() {
+	"$SCRIPTS_COMMON_DIR/byte4work-charge-limit" toggle
+}
+
+action_displays() {
+	if [ "${XDG_CURRENT_DESKTOP:-}" != "Hyprland" ]; then
+		notify "Displays" "Only supported on Hyprland"
+		return 1
+	fi
+	MENU_BACKEND="$MENU_BACKEND" "$SCRIPTS_HYPRLAND_DIR/byte4work-displays" menu
+}
+
 action_toggle_sleep() {
 	if [ "${XDG_CURRENT_DESKTOP:-}" = "Hyprland" ]; then
 		"$SCRIPTS_HYPRLAND_DIR/byte4work-hypridle-toggle"
@@ -531,6 +545,8 @@ ENTRIES=(
 	"Bluetooth Manager (pair)…|action_bluetooth_manager"
 	"Screenshot|action_screenshot"
 	"Power Profile|action_power_profile"
+	"Battery Charge Limit|action_charge_limit"
+	"Displays (laptop)…|action_displays"
 	"Toggle Sleep|action_toggle_sleep"
 	"Toggle VPN|action_vpn"
 	"Send to Phone…|action_send_to_phone"
@@ -567,6 +583,15 @@ run_extra_entry() {
 	"$@"
 }
 
+# entry_available <action>: hide entries that cannot work on this machine
+entry_available() {
+	case "$1" in
+	action_login_screen) [[ -d /usr/share/sddm/themes/sddm-astronaut-theme ]] ;;
+	action_charge_limit | action_displays) laptop_battery >/dev/null ;;
+	*) return 0 ;;
+	esac
+}
+
 main() {
 	local cmd entry selection
 	local -a target
@@ -581,7 +606,9 @@ main() {
 	log_info "Script started"
 	load_extra_entries
 
-	selection=$(for entry in "${ENTRIES[@]}"; do printf "%s\n" "${entry%%|*}"; done | menu "Select item…")
+	selection=$(for entry in "${ENTRIES[@]}"; do
+		! entry_available "${entry#*|}" || printf "%s\n" "${entry%%|*}"
+	done | menu "Select item…")
 	[ -z "$selection" ] && exit 0
 	log_info "User selected: $selection"
 

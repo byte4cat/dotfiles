@@ -10,7 +10,24 @@ local p = {}
 p.mainMod = "SUPER"
 p.secMod = "ALT" -- Sets "Alt" key as secondary modifier
 
-p.primaryMonitor = "DP-1"
+-- builtin_panel: the name of a laptop's own screen, or nil on a desktop
+local function builtin_panel()
+	for card = 0, 3 do
+		for _, connector in ipairs({ "eDP-1", "eDP-2", "LVDS-1", "DSI-1" }) do
+			local file = io.open("/sys/class/drm/card" .. card .. "-" .. connector .. "/status", "r")
+			if file then
+				local status = file:read("l")
+				file:close()
+				if status == "connected" then
+					return connector
+				end
+			end
+		end
+	end
+	return nil
+end
+
+p.primaryMonitor = builtin_panel() or "DP-1"
 p.secondaryMonitor = "HDMI-A-1" -- 左側直立螢幕
 p.terminal = "ghostty"
 p.sec_terminal = "alacritty"

@@ -98,6 +98,13 @@ type, desktops, login screen, features and the optional apps it leaves out
 Turning something off never uninstalls it. An optional app that fails to
 install is reported at the end instead of stopping the install.
 
+### Laptops
+
+- The bar shows the battery; hover for the charge rate and time left, click the profile icon to switch the power profile.
+- The quick menu has the charge limit and the external monitor modes.
+- Fingerprint reader: run `fprintd-enroll` once; the lock screen then accepts it next to the password.
+- Firmware updates are never installed automatically: `fwupdmgr refresh && fwupdmgr get-updates`, then `fwupdmgr update`.
+
 ### Deployments
 
 Configuration files live in `modules/` (and `private/modules/` when the
