@@ -377,6 +377,10 @@ action_toggle_sleep() {
 
 # ---------- VPN ----------
 
+# Profiles with this name prefix (homelab-split, homelab-full) share one
+# WireGuard key and address, so only one of them may be active at a time.
+VPN_EXCLUSIVE_PREFIX="homelab-"
+
 # get_vpn_connections: print every configured VPN connection name
 get_vpn_connections() {
 	nmcli -t -f NAME,TYPE con show 2>/dev/null |
@@ -400,6 +404,22 @@ format_vpn_options() {
 	done < <(get_vpn_connections)
 }
 
+# disconnect_exclusive_vpns <name>: before <name> goes up, take down the active
+# profiles that cannot run next to it; does nothing for other VPNs
+disconnect_exclusive_vpns() {
+	local vpn_name="$1" active_name
+	[[ "$vpn_name" == "$VPN_EXCLUSIVE_PREFIX"* ]] || return 0
+
+	while IFS= read -r active_name; do
+		[[ "$active_name" == "$VPN_EXCLUSIVE_PREFIX"* && "$active_name" != "$vpn_name" ]] || continue
+		log_info "Deactivating $active_name before $vpn_name"
+		if ! nmcli con down "$active_name"; then
+			notify "VPN Error" "Failed to disconnect $active_name."
+			return 1
+		fi
+	done < <(nmcli -t -f NAME con show --active)
+}
+
 toggle_vpn() {
 	local vpn_name="$1"
 	log_info "Toggling VPN: $vpn_name"
@@ -415,6 +435,7 @@ toggle_vpn() {
 		fi
 	else
 		log_info "VPN $vpn_name is inactive. Activating..."
+		disconnect_exclusive_vpns "$vpn_name" || return 1
 		notify "VPN: Connecting..." "Activating $vpn_name..."
 		if nmcli con up "$vpn_name" | grep -q "successfully activated"; then
 			notify "VPN: Connected 🔒" "$vpn_name successfully connected."
