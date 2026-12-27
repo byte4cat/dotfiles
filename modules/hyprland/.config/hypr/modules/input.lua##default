@@ -19,12 +19,14 @@ hl.config({
 			natural_scroll = true,
 			tap_to_click = true,
 			disable_while_typing = true,
+			drag_3fg = 1, -- three fingers drag (1 = three fingers, 2 = four)
 		},
 	},
 })
 
+-- Four fingers, because three are taken by drag_3fg.
 hl.gesture({
-	fingers = 3,
+	fingers = 4,
 	direction = "horizontal",
 	action = "workspace",
 })
