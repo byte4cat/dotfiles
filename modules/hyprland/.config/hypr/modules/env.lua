@@ -11,25 +11,26 @@ p.mainMod = "SUPER"
 p.secMod = "ALT" -- Sets "Alt" key as secondary modifier
 
 -- hostChoice: the value of a key in requirements/hosts/<host>.conf (see
--- lib/host_config), or "" when the file or the key is missing
-function p.hostChoice(key)
+-- lib/host_config), or the default ("" if not given) when it is missing or empty
+function p.hostChoice(key, default)
+	default = default or ""
 	local host_file = io.open("/etc/hostname", "r")
 	if not host_file then
-		return ""
+		return default
 	end
 	local host = (host_file:read("l") or ""):match("^%s*(.-)%s*$")
 	host_file:close()
 
 	local conf = io.open(home .. "/dotfiles/requirements/hosts/" .. host .. ".conf", "r")
 	if not conf then
-		return ""
+		return default
 	end
 	local value = ""
 	for line in conf:lines() do
 		value = line:gsub("#.*", ""):match("^%s*" .. key .. "%s*=%s*(.-)%s*$") or value
 	end
 	conf:close()
-	return value
+	return value ~= "" and value or default
 end
 
 -- session_path: our own bin directories in front of the login PATH. Keep the login
@@ -77,8 +78,8 @@ local function builtin_panel()
 	return nil
 end
 
-p.primaryMonitor = builtin_panel() or "DP-1"
-p.secondaryMonitor = "HDMI-A-1" -- 左側直立螢幕
+p.primaryMonitor = p.hostChoice("primary_monitor", builtin_panel() or "DP-1")
+p.secondaryMonitor = p.hostChoice("secondary_monitor", "HDMI-A-1")
 p.terminal = "ghostty"
 p.sec_terminal = "alacritty"
 p.browser = "firefox"
@@ -143,6 +144,8 @@ p.emojiPickerCmd = get_menu_cmd(EmojiPickerEntry, menuKey, "byte4work-walker-emo
 p.clipboardCmd = get_menu_cmd(ClipboardEntry, menuKey, "byte4work-walker-clipboard", "Clipboard")
 
 hl.env("PRIMARY_MONITOR", p.primaryMonitor)
+-- Read by Quickshell; empty shows the bar on every monitor.
+hl.env("BAR_MONITOR", p.hostChoice("bar_monitor"))
 hl.env("MENU", p.menu)
 hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")

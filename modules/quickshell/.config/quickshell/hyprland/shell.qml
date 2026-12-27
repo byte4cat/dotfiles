@@ -207,7 +207,8 @@ ShellRoot {
 	}
 
 	Variants {
-		model: Quickshell.screens
+		// BAR_MONITOR: "bar_monitor" in requirements/hosts/<host>.conf, set by Hyprland's env.lua
+		model: Quickshell.screens.filter(s => !Quickshell.env("BAR_MONITOR") || s.name === Quickshell.env("BAR_MONITOR"))
 
 		PanelWindow {
 			property var modelData
@@ -350,15 +351,6 @@ ShellRoot {
 						maximumLineCount: 1
 					}
 
-					Text {
-						text: kernelVersion
-						color: root.colRed
-						font.pixelSize: root.fontSize
-						font.family: root.fontFamily
-						font.bold: true
-						Layout.rightMargin: 8
-					}
-
 					Rectangle {
 						Layout.preferredWidth: 1
 						Layout.preferredHeight: 16
@@ -423,6 +415,15 @@ ShellRoot {
 						Layout.leftMargin: 8
 						Layout.rightMargin: 8
 						color: root.colMuted
+					}
+
+					Text {
+						text: kernelVersion
+						color: root.colRed
+						font.pixelSize: root.fontSize
+						font.family: root.fontFamily
+						font.bold: true
+						Layout.rightMargin: 8
 					}
 
 					Rectangle {

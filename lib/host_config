@@ -13,12 +13,22 @@
 #   keyboard       names from KEYBOARD_OPTIONS for a laptop's own keyboard, separated
 #                  by spaces; may be missing. Hyprland reads this line itself
 #                  (modules/keyboard.lua)
-#   autostart_herdr
-#                  yes | no: open Herdr at login; missing or empty means yes. Edit it
-#                  by hand. Hyprland reads this line itself (modules/autostart.lua)
 #   optional_apps  yes | no: apps.txt, aur-apps.txt and the devices/ list
 #   exclude        packages this machine never installs, separated by spaces;
 #                  packages in base.txt cannot be excluded
+#
+# Hyprland session, all optional and edited by hand (no menu). Hyprland reads
+# them itself (hostChoice in modules/env.lua):
+#   autostart_herdr
+#                  yes | no: open Herdr at login (default: yes)
+#   primary_monitor, secondary_monitor
+#                  output names (default: the built-in panel or DP-1; HDMI-A-1)
+#   bar_monitor    output that shows the Quickshell bar (default: all of them)
+#   kb_options     XKB options for every keyboard, separated by commas; "keyboard"
+#                  above is for the built-in one only
+#   natural_scroll, three_finger_drag
+#                  yes | no: touchpad (default: yes). Without the drag, three
+#                  fingers switch workspaces instead of four
 # ==============================================================================
 
 readonly DEVICES=(desktop laptop)
@@ -30,6 +40,12 @@ readonly FEATURES=(network bluetooth docker fail2ban power)
 
 # modules/hyprland/.config/hypr/modules/keyboard.lua maps these to XKB options.
 readonly KEYBOARD_OPTIONS=(caps-to-ctrl swap-win-alt)
+
+readonly SESSION_SWITCHES=(autostart_herdr natural_scroll three_finger_drag)
+readonly SESSION_KEYS=("${SESSION_SWITCHES[@]}" primary_monitor secondary_monitor bar_monitor kb_options)
+
+# Every key of the file, in the order it is written.
+readonly HOST_KEYS=(device desktops login "${FEATURES[@]}" keyboard "${SESSION_KEYS[@]}" optional_apps exclude)
 
 # Filled by load_host_config, or by bin/configure_host before saving.
 declare -A host_config=()
@@ -69,8 +85,10 @@ validate_host_config() {
 		contains "$option" "${KEYBOARD_OPTIONS[@]}" ||
 			error "$file: unknown keyboard option \"$option\" (expected: ${KEYBOARD_OPTIONS[*]})."
 	done
-	contains "${host_config[autostart_herdr]:-yes}" yes no ||
-		error "$file: \"autostart_herdr\" must be yes or no, not \"${host_config[autostart_herdr]}\"."
+	for key in "${SESSION_SWITCHES[@]}"; do
+		contains "${host_config[$key]:-yes}" yes no ||
+			error "$file: \"$key\" must be yes or no, not \"${host_config[$key]}\"."
+	done
 	for key in "${FEATURES[@]}" optional_apps; do
 		contains "${host_config[$key]}" yes no ||
 			error "$file: \"$key\" must be yes or no, not \"${host_config[$key]}\"."
@@ -90,7 +108,7 @@ load_host_config() {
 		[[ "$line" == *=* ]] || error "$file: expected key=value, got \"$line\"."
 		read -r key <<<"${line%%=*}"
 		read -r value <<<"${line#*=}"
-		contains "$key" device desktops login "${FEATURES[@]}" keyboard autostart_herdr optional_apps exclude ||
+		contains "$key" "${HOST_KEYS[@]}" ||
 			error "$file: unknown key \"$key\"."
 		host_config["$key"]="$value"
 	done <"$file"
@@ -104,7 +122,9 @@ save_host_config() {
 	{
 		echo "# Install choices for the host \"$(detect_host)\". Written by bin/configure_host;"
 		echo "# the keys are described in lib/host_config."
-		for key in device desktops login "${FEATURES[@]}" keyboard autostart_herdr optional_apps exclude; do
+		for key in "${HOST_KEYS[@]}"; do
+			# Leave out unset session keys, so their defaults stay visible as such.
+			[[ -z "${host_config[$key]:-}" ]] && contains "$key" "${SESSION_KEYS[@]}" && continue
 			echo "$key=${host_config[$key]:-}"
 		done
 	} >"$file"
@@ -112,8 +132,8 @@ save_host_config() {
 
 print_host_config() {
 	local key
-	for key in device desktops login "${FEATURES[@]}" keyboard autostart_herdr optional_apps exclude; do
-		printf '  %-15s %s\n' "$key" "${host_config[$key]:--}"
+	for key in "${HOST_KEYS[@]}"; do
+		printf '  %-17s %s\n' "$key" "${host_config[$key]:--}"
 	done
 }
 
