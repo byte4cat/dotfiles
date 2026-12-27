@@ -6,3 +6,80 @@ steam
 gamescope
 qemu-full
 virt-manager
+
+# Other browsers; firefox is in desktop.txt
+brave-bin
+browsh-bin
+chromium
+librewolf
+w3m
+zen-browser-bin
+
+# Phones, Flutter and Android
+android-sdk-cmdline-tools-latest
+fvm
+ifuse
+jdk17-openjdk
+scrcpy
+
+# Virtual machines and network bridges
+bridge-utils
+dnsmasq
+libguestfs
+swtpm
+virt-viewer
+
+# Servers
+apache
+libvncserver
+postgresql
+samba
+unixodbc
+
+# Windows and gaming
+mingw-w64-gcc
+osslsigncode
+protontricks
+
+# Media, office and chat
+anydesk-bin
+calibre
+chatty
+discord-chat-exporter-cli
+endeavour
+flatpak
+flatseal
+gallery-dl
+gimp
+gxml
+libdvdcss
+libmad
+n-m3u8dl-re-bin
+obs-studio
+planify
+remmina
+ytfzf
+zoom
+
+# Hardware and benchmarks
+glmark2
+popsicle
+solaar
+stress
+stress-ng
+sysprof
+
+# Other tools
+cmatrix
+debtap
+deno
+fcitx5-chewing
+hugo
+oha
+pandoc-cli
+python-curl_cffi
+qt6-virtualkeyboard
+rclone
+sassc
+showmethekey
+zsh-theme-powerlevel10k-git

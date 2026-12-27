@@ -2,17 +2,5 @@
 # them all; the ones a machine does not want go into `exclude` in its
 # hosts/<host>.conf. Installed with yay. One package per line; text after "#" is ignored.
 
-android-sdk-cmdline-tools-latest
-anydesk-bin
-brave-bin
-bridge-utils
-browsh-bin
-debtap
-discord-chat-exporter-cli
 downgrade
-n-m3u8dl-re-bin
-osslsigncode
 qimgv-git
-zen-browser-bin
-zoom
-zsh-theme-powerlevel10k-git
