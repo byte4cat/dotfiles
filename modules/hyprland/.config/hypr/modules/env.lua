@@ -10,6 +10,28 @@ local p = {}
 p.mainMod = "SUPER"
 p.secMod = "ALT" -- Sets "Alt" key as secondary modifier
 
+-- hostChoice: the value of a key in requirements/hosts/<host>.conf (see
+-- lib/host_config), or "" when the file or the key is missing
+function p.hostChoice(key)
+	local host_file = io.open("/etc/hostname", "r")
+	if not host_file then
+		return ""
+	end
+	local host = (host_file:read("l") or ""):match("^%s*(.-)%s*$")
+	host_file:close()
+
+	local conf = io.open(home .. "/dotfiles/requirements/hosts/" .. host .. ".conf", "r")
+	if not conf then
+		return ""
+	end
+	local value = ""
+	for line in conf:lines() do
+		value = line:gsub("#.*", ""):match("^%s*" .. key .. "%s*=%s*(.-)%s*$") or value
+	end
+	conf:close()
+	return value
+end
+
 -- session_path: our own bin directories in front of the login PATH. Keep the login
 -- PATH: packages add directories to it in /etc/profile.d (rustup's rust-analyzer).
 -- Duplicates are dropped because a config reload reads back the PATH set here.

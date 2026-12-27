@@ -12,30 +12,8 @@ local xkb_options = {
 	["swap-win-alt"] = "altwin:swap_lalt_lwin",
 }
 
--- saved_choices: the value of the "keyboard" line, or "" without one
-local function saved_choices()
-	local host_file = io.open("/etc/hostname", "r")
-	if not host_file then
-		return ""
-	end
-	local host = (host_file:read("l") or ""):match("^%s*(.-)%s*$")
-	host_file:close()
-
-	local path = os.getenv("HOME") .. "/dotfiles/requirements/hosts/" .. host .. ".conf"
-	local conf = io.open(path, "r")
-	if not conf then
-		return ""
-	end
-	local choices = ""
-	for line in conf:lines() do
-		choices = line:gsub("#.*", ""):match("^%s*keyboard%s*=%s*(.*)$") or choices
-	end
-	conf:close()
-	return choices
-end
-
 local options = {}
-for choice in saved_choices():gmatch("%S+") do
+for choice in myEnv.hostChoice("keyboard"):gmatch("%S+") do
 	table.insert(options, xkb_options[choice])
 end
 

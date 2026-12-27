@@ -55,8 +55,11 @@ hl.on("hyprland.start", function()
 	exec("[workspace special:scratchpad-term] " .. myEnv.scratchpad)
 
 	-- Agent 總覽(Herdr)與右側 tmux 同步
-	exec("[workspace 10 silent] " .. myEnv.herdr)
-	exec("byte4work-herdr-tmux-sync")
+	-- "autostart_herdr=no" in requirements/hosts/<host>.conf skips it; SUPER+0 still opens Herdr.
+	if myEnv.hostChoice("autostart_herdr") ~= "no" then
+		exec("[workspace 10 silent] " .. myEnv.herdr)
+		exec("byte4work-herdr-tmux-sync")
+	end
 
 	-- 通訊與多媒體 (silent 啟動)
 	exec("[workspace special:msg silent] " .. myEnv.workMsg)

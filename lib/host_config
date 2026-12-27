@@ -13,6 +13,9 @@
 #   keyboard       names from KEYBOARD_OPTIONS for a laptop's own keyboard, separated
 #                  by spaces; may be missing. Hyprland reads this line itself
 #                  (modules/keyboard.lua)
+#   autostart_herdr
+#                  yes | no: open Herdr at login; missing or empty means yes. Edit it
+#                  by hand. Hyprland reads this line itself (modules/autostart.lua)
 #   optional_apps  yes | no: apps.txt, aur-apps.txt and the devices/ list
 #   exclude        packages this machine never installs, separated by spaces;
 #                  packages in base.txt cannot be excluded
@@ -66,6 +69,8 @@ validate_host_config() {
 		contains "$option" "${KEYBOARD_OPTIONS[@]}" ||
 			error "$file: unknown keyboard option \"$option\" (expected: ${KEYBOARD_OPTIONS[*]})."
 	done
+	contains "${host_config[autostart_herdr]:-yes}" yes no ||
+		error "$file: \"autostart_herdr\" must be yes or no, not \"${host_config[autostart_herdr]}\"."
 	for key in "${FEATURES[@]}" optional_apps; do
 		contains "${host_config[$key]}" yes no ||
 			error "$file: \"$key\" must be yes or no, not \"${host_config[$key]}\"."
@@ -85,7 +90,7 @@ load_host_config() {
 		[[ "$line" == *=* ]] || error "$file: expected key=value, got \"$line\"."
 		read -r key <<<"${line%%=*}"
 		read -r value <<<"${line#*=}"
-		contains "$key" device desktops login "${FEATURES[@]}" keyboard optional_apps exclude ||
+		contains "$key" device desktops login "${FEATURES[@]}" keyboard autostart_herdr optional_apps exclude ||
 			error "$file: unknown key \"$key\"."
 		host_config["$key"]="$value"
 	done <"$file"
@@ -99,7 +104,7 @@ save_host_config() {
 	{
 		echo "# Install choices for the host \"$(detect_host)\". Written by bin/configure_host;"
 		echo "# the keys are described in lib/host_config."
-		for key in device desktops login "${FEATURES[@]}" keyboard optional_apps exclude; do
+		for key in device desktops login "${FEATURES[@]}" keyboard autostart_herdr optional_apps exclude; do
 			echo "$key=${host_config[$key]:-}"
 		done
 	} >"$file"
@@ -107,8 +112,8 @@ save_host_config() {
 
 print_host_config() {
 	local key
-	for key in device desktops login "${FEATURES[@]}" keyboard optional_apps exclude; do
-		printf '  %-14s %s\n' "$key" "${host_config[$key]:--}"
+	for key in device desktops login "${FEATURES[@]}" keyboard autostart_herdr optional_apps exclude; do
+		printf '  %-15s %s\n' "$key" "${host_config[$key]:--}"
 	done
 }
 
