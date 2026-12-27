@@ -381,6 +381,9 @@ action_toggle_sleep() {
 # WireGuard key and address, so only one of them may be active at a time.
 VPN_EXCLUSIVE_PREFIX="homelab-"
 
+# Enough for a WireGuard handshake retry, which comes after 5 seconds
+VPN_PING_TIMEOUT_SECS=8
+
 # get_vpn_connections: print every configured VPN connection name
 get_vpn_connections() {
 	nmcli -t -f NAME,TYPE con show 2>/dev/null |
@@ -420,6 +423,37 @@ disconnect_exclusive_vpns() {
 	done < <(nmcli -t -f NAME con show --active)
 }
 
+# notify_vpn_connected <name>: report a VPN that nmcli brought up. nmcli calls a
+# WireGuard profile connected even when the peer never answers, so ping its first
+# DNS server, which is the far end of the tunnel in our profiles. The profile
+# stays up when the ping fails: the peer may only be blocking ICMP.
+notify_vpn_connected() {
+	local vpn_name="$1" type device dns_servers peer
+	type=$(nmcli -g connection.type con show "$vpn_name")
+	if [[ "$type" != "wireguard" ]]; then
+		notify "VPN: Connected 🔒" "$vpn_name successfully connected."
+		return 0
+	fi
+
+	device=$(nmcli -g connection.interface-name con show "$vpn_name")
+	dns_servers=$(nmcli -g ipv4.dns con show "$vpn_name")
+	peer="${dns_servers%%[, ]*}"
+	if [[ -z "$device" || -z "$peer" ]]; then
+		log_info "VPN $vpn_name has no interface name or DNS server to ping"
+		notify "VPN: Up, not verified" "$vpn_name has no DNS server to ping."
+		return 0
+	fi
+
+	# Bound to the tunnel, so a LAN host with the same address cannot answer
+	if ping -q -c 1 -w "$VPN_PING_TIMEOUT_SECS" -I "$device" "$peer" >/dev/null 2>&1; then
+		notify "VPN: Connected 🔒" "$vpn_name is up, $peer replied."
+	else
+		log_info "VPN $vpn_name is up but $peer did not reply to ping"
+		notify -u critical "VPN: No reply ⚠️" "$vpn_name is up, but $peer does not answer ping."
+		return 1
+	fi
+}
+
 toggle_vpn() {
 	local vpn_name="$1"
 	log_info "Toggling VPN: $vpn_name"
@@ -438,7 +472,7 @@ toggle_vpn() {
 		disconnect_exclusive_vpns "$vpn_name" || return 1
 		notify "VPN: Connecting..." "Activating $vpn_name..."
 		if nmcli con up "$vpn_name" | grep -q "successfully activated"; then
-			notify "VPN: Connected 🔒" "$vpn_name successfully connected."
+			notify_vpn_connected "$vpn_name"
 		else
 			notify "VPN Error ❌" "Failed to connect to $vpn_name. Check configuration/logs."
 			return 1
