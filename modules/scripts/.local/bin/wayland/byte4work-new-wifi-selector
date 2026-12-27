@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 
 # 腳本名稱: ~/.config/rofi/wifi/wifinew.sh (掃描/連線新網路)
+#
+# Usage: byte4work-new-wifi-selector             scan, pick a network and connect
+#        byte4work-new-wifi-selector ask <ssid>  connect in this terminal, asking
+#                                                for the password
 set -euo pipefail
 
 # shellcheck source=../../lib/byte4work/menu.sh
@@ -24,8 +28,57 @@ signal_bars() {
 
 readonly BAR_CHARS=("▂" "▄" "▆" "█")
 
-main() {
-	# 1. 獲取並整理 Wi-Fi 網路列表 (訊號, 頻道, SSID)
+# is_saved <ssid>: whether NetworkManager has a profile for the network
+is_saved() {
+	local uuid type
+	while IFS=: read -r uuid type; do
+		[[ "$type" == 802-11-wireless ]] || continue
+		[[ "$(nmcli -e no -g 802-11-wireless.ssid connection show "$uuid")" == "$1" ]] && return 0
+	done < <(nmcli -t -f UUID,TYPE connection show)
+	return 1
+}
+
+notify_connected() {
+	notify-send -i "$WIFI_ICON" "✅ Connection Successful" "Connected to $1."
+}
+
+# connect <ssid> <security>: security is empty for an open network
+connect() {
+	local ssid="$1" security="$2"
+	if [[ -z "$security" ]] || is_saved "$ssid"; then
+		notify-send -i "$WIFI_ICON" "📶 Connecting to $ssid..."
+		if nmcli device wifi connect "$ssid"; then
+			notify_connected "$ssid"
+			return 0
+		fi
+		if [[ -z "$security" ]]; then
+			notify-send -i "$WIFI_ICON" "❌ Connection Failed" "Could not connect to $ssid."
+			return 1
+		fi
+		# The saved password may be missing or out of date, so ask again.
+	fi
+	# foot runs the command without a shell, so an SSID with shell characters
+	# is safe. The window rule for this app id is in hypr's window_rule.lua.
+	setsid -f foot --app-id=byte4work-wifi --title="Wi-Fi: $ssid" --window-size-chars=64x12 \
+		"$(realpath "$0")" ask "$ssid" >/dev/null 2>&1
+}
+
+# cmd_ask <ssid>: nmcli asks for the password itself, which keeps it off the
+# screen and out of the process list.
+cmd_ask() {
+	local ssid="${1:?an SSID is required}"
+	printf 'Connecting to %s\n\n' "$ssid"
+	if nmcli --ask device wifi connect "$ssid"; then
+		notify_connected "$ssid"
+		return 0
+	fi
+	printf '\nCould not connect. Press Enter to close.'
+	read -r || true # closing the window ends the input
+	return 1
+}
+
+cmd_scan() {
+	# 1. 獲取並整理 Wi-Fi 網路列表 (訊號, 頻道, 加密, SSID)
 	# SSID goes last and escaping is off, so an SSID containing ":" stays
 	# whole in the last field. nmcli -t prints no header line.
 	# A fresh scan takes a few seconds; show that something is happening.
@@ -33,15 +86,15 @@ main() {
 	local notify_id
 	notify_id=$(notify-send -p -t 0 -i "$WIFI_ICON" "📡 Scanning for Wi-Fi networks…")
 	local raw
-	raw=$(nmcli -t -e no -f SIGNAL,CHAN,SSID device wifi list --rescan yes)
+	raw=$(nmcli -t -e no -f SIGNAL,CHAN,SECURITY,SSID device wifi list --rescan yes)
 
 	# 2. 格式化列表並標示頻率 (訊號 頻率 SSID)
 	# The menu shows "bars signal% band SSID". Fixed-width fields go first so
 	# CJK SSIDs (two columns per character) cannot break the alignment. Keep
 	# a map from each menu line back to its SSID.
-	local -A ssid_by_line=() seen=()
-	local lines=() signal chan ssid band line
-	while IFS=: read -r signal chan ssid; do
+	local -A ssid_by_line=() security_by_line=() seen=()
+	local lines=() signal chan security ssid band line
+	while IFS=: read -r signal chan security ssid; do
 		[[ -z "$ssid" ]] && continue # 略過隱藏網路
 		if ((chan > 14)); then
 			band="5G"
@@ -54,6 +107,7 @@ main() {
 		seen[$ssid]=1
 		line=$(printf "%s %3s%%  %-4s  %s" "$(signal_bars "$signal")" "$signal" "$band" "$ssid")
 		ssid_by_line[$line]=$ssid
+		security_by_line[$line]=$security
 		lines+=("$line")
 	done < <(sort -t: -k1,1nr <<<"$raw")
 
@@ -76,15 +130,19 @@ main() {
 		exit 1
 	fi
 
-	# --- 5. 連線（依賴 PolicyKit 代理進行身份驗證） ---
-	notify-send -i "$WIFI_ICON" "📶 Connecting to $ssid..."
+	# 5. 連線
+	connect "$ssid" "${security_by_line[$chosen]}"
+}
 
-	# 如果需要密碼，PolicyKit 代理會彈出密碼提示框。
-	if nmcli device wifi connect "$ssid"; then
-		notify-send -i "$WIFI_ICON" "✅ Connection Successful" "Connected to $ssid."
-	else
-		notify-send -i "$WIFI_ICON" "❌ Connection Failed" "Could not connect to $ssid. (PolicyKit Agent required for new networks)"
-	fi
+main() {
+	case "${1:-}" in
+	"") cmd_scan ;;
+	ask) cmd_ask "${2:-}" ;;
+	*)
+		echo "Usage: $(basename "$0") [ask <ssid>]" >&2
+		return 2
+		;;
+	esac
 }
 
 main "$@"

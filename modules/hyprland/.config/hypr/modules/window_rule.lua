@@ -61,6 +61,14 @@ hl.window_rule({
 	size = { "(monitor_w * 0.6)", "(monitor_h * 0.8)" },
 })
 
+-- Password prompt opened by byte4work-new-wifi-selector
+hl.window_rule({
+	name = "wifi-password-window",
+	match = { class = "^(byte4work-wifi)$" },
+	float = true,
+	center = true,
+})
+
 -- Show Me The Key (展示工具)
 hl.window_rule({
 	name = "key-display-overlay",
