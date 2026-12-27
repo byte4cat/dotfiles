@@ -51,6 +51,19 @@ install_nvim_plugins() {
 	nvim --headless "+Lazy! restore" +qa
 }
 
+show_wallpaper() {
+	local attempt
+	# matugen has just reloaded Hyprland. If that changes the monitor mode while
+	# the image is being sent, awww fails with "Broken pipe" or shows nothing, so
+	# let the monitors settle before each try.
+	for attempt in 1 2 3 4 5; do
+		sleep 1
+		awww img "$1" && return 0
+		info "Could not set the wallpaper (try $attempt of 5)"
+	done
+	warn "The wallpaper was not set; pick one with Super+W. Everything else is installed."
+}
+
 apply_wallpaper() {
 	git -C "$DOTFILES_DIR" lfs pull
 	if [[ ! -f "$DEFAULT_WALLPAPER" ]]; then
@@ -65,7 +78,7 @@ apply_wallpaper() {
 		return 0
 	fi
 	pgrep -u "$UID" -x awww-daemon >/dev/null || setsid -f awww-daemon >/dev/null 2>&1
-	awww img "$DEFAULT_WALLPAPER"
+	show_wallpaper "$DEFAULT_WALLPAPER"
 }
 
 main() {
