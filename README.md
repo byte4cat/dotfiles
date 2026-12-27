@@ -40,7 +40,7 @@ git submodule update --init
 
 ### Step 2: Run the Master Setup Script
 
-The `install` script will guide you through the process, prompting you to install packages and deploy configurations.
+The `install` script will guide you through the process, asking what this machine should install before it installs packages and deploys configurations.
 
 ```bash
 # Ensure the script has execution permission (it should, but good practice)
@@ -72,11 +72,31 @@ The lists of packages to install are managed in separate files for simplicity:
 - `requirements/aur.txt`: required AUR packages installed via `yay`.
 - `requirements/go.txt`: Go tools installed via `go install`.
 - `requirements/cargo.txt`: Rust tools Arch does not package, installed via `cargo install --locked`.
-- `requirements/apps.txt`, `aur-apps.txt`: optional apps; the installer asks before installing them.
-- `requirements/desktops/`: one list per desktop (`hyprland.txt`, `sway.txt`, `i3.txt`) plus `wayland.txt`, shared by Hyprland and Sway. `install` asks which desktops to set up (default: all); installed via `yay`, so a list may mix repo and AUR packages.
-- `requirements/hosts/<hostname>.txt`: kernel, boot and drivers for one machine, installed via `yay` when the hostname (or `DOTFILES_HOST`) matches.
 
-To add or remove packages, edit these files. Run `./bin/sync_pkgs` to see installed packages that no list mentions.
+The machine's install choices (see below) select the rest, all installed via `yay`, so a list may mix repo and AUR packages:
+
+- `requirements/desktops/`: one list per desktop (`hyprland.txt`, `sway.txt`, `i3.txt`) plus `wayland.txt`, shared by Hyprland and Sway.
+- `requirements/login/`: one list per login screen (`sddm.txt`, `ly.txt`).
+- `requirements/features/`: `network.txt`, `bluetooth.txt`, `docker.txt`, `fail2ban.txt`, `power.txt`; each also turns on its service.
+- `requirements/apps.txt`, `aur-apps.txt`: optional apps for every machine.
+- `requirements/devices/`: optional apps for only fixed desktops (`desktop.txt`, e.g. Sunshine) or only laptops (`laptop.txt`, e.g. Moonlight).
+- `requirements/hosts/<hostname>.txt`: kernel, boot and drivers for one machine.
+
+To add or remove packages, edit these files. Run `./bin/sync_pkgs` to compare the lists this machine selects with what is installed.
+
+### Install choices per machine
+
+`requirements/hosts/<hostname>.conf` records what a machine installs: device
+type, desktops, login screen, features and the optional apps it leaves out
+(`exclude`). `lib/host_config` describes the keys.
+
+- The first `./install` on a machine asks with checkbox menus (Tab or `x` toggles, `a` selects all, Enter confirms) and writes the file. Commit it to keep the choices.
+- With the file in place, `./install` shows the choices, asks once and runs without further questions.
+- `./install --reconfigure` (or `./bin/configure_host`) opens the menus again with the saved choices.
+- `DOTFILES_HOST=<host> ./install` uses another machine's file.
+
+Turning something off never uninstalls it. An optional app that fails to
+install is reported at the end instead of stopping the install.
 
 ### Deployments
 
@@ -94,8 +114,9 @@ matches, in that order; the variants themselves are never stowed.
 
 ## Structure
 
-- `install`: asks which desktops to install, then runs the three steps below in order.
-- `bin/install_arch_default_pkgs [hyprland] [sway] [i3]`: installs the `requirements/` lists (all desktops when none is given), toolchains and services.
+- `install`: asks for the install choices if this machine has none, then runs the three steps below in order.
+- `bin/configure_host`: the menus; writes `requirements/hosts/<hostname>.conf`.
+- `bin/install_arch_default_pkgs`: installs the `requirements/` lists the choices select, toolchains and services.
 - `bin/sync_dotfiles`: resolves `##` variants and stows `modules/` into `~`.
 - `bin/post_sync_setup`: nvim plugins, `git lfs pull`, wallpaper and theme setup.
 - `modules/`: one `stow` package per program.

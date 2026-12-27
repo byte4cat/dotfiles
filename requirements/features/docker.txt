@@ -1,0 +1,6 @@
+# Feature "docker". Installed with yay (repo and AUR mixed).
+# One package per line; text after "#" is ignored.
+
+docker
+docker-compose
+docker-buildx

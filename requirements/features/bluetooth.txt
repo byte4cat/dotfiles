@@ -1,0 +1,6 @@
+# Feature "bluetooth". Installed with yay (repo and AUR mixed).
+# One package per line; text after "#" is ignored.
+
+bluez
+bluez-utils
+blueman

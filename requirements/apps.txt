@@ -1,5 +1,6 @@
-# Optional: personal apps and extra tools. Installed with pacman only when
-# you answer yes during install. One package per line; text after "#" is ignored.
+# Optional apps from the official repos, for every device type. The installer's menu ticks
+# them all; the ones a machine does not want go into `exclude` in its
+# hosts/<host>.conf. Installed with yay. One package per line; text after "#" is ignored.
 
 apache
 bc
@@ -23,7 +24,6 @@ flatpak
 flatseal
 fvm
 gallery-dl
-gamescope
 ghex
 gimp
 git-crypt
@@ -33,7 +33,6 @@ gnome-themes-extra
 gst-libav
 gst-plugins-bad
 gst-plugins-ugly
-gum
 gxml
 hugo
 hurl
@@ -61,7 +60,6 @@ nmap
 obsidian
 obs-studio
 oha
-ollama-rocm
 openbsd-netcat
 pandoc-cli
 perl-image-exiftool
@@ -74,7 +72,6 @@ protontricks
 python-curl_cffi
 python-pip
 python-pipx
-qemu-full
 qpdf
 qt6-virtualkeyboard
 rclone
@@ -85,7 +82,6 @@ scrcpy
 showmethekey
 socat
 solaar
-steam
 stress
 stress-ng
 swtpm
@@ -99,7 +95,6 @@ ttf-roboto-mono
 ttyd
 ufw
 unixodbc
-virt-manager
 virt-viewer
 viu
 w3m

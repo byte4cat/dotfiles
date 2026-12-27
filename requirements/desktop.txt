@@ -2,13 +2,10 @@
 # fonts, input method, apps and media. Desktop-specific packages are in
 # desktops/. One package per line; text after "#" is ignored. Installed with pacman.
 
-# Session services and login
+# Session services
 xdg-desktop-portal-gtk
-power-profiles-daemon
 libpulse
 pavucontrol
-blueman
-sddm
 
 # Desktop utilities
 libnotify

@@ -1,0 +1,5 @@
+# Login screen "sddm": SDDM and its theme. Installed with yay (repo and AUR mixed).
+# One package per line; text after "#" is ignored.
+
+sddm
+sddm-astronaut-theme # bin/install_arch_default_pkgs picks its style

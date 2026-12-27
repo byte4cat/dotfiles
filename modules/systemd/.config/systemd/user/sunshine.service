@@ -2,6 +2,8 @@
 Description=Sunshine Game Stream Server (Wayland)
 After=graphical-session.target
 PartOf=graphical-session.target
+# Laptops do not install sunshine; hypridle restarts this unit after sleep.
+ConditionPathExists=/usr/bin/sunshine
 
 [Service]
 Type=simple

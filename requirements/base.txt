@@ -15,11 +15,6 @@ stow
 git-delta
 
 # Networking, audio and services
-networkmanager
-network-manager-applet
-bluez
-bluez-utils
-fail2ban
 pipewire
 wireplumber
 pipewire-pulse
@@ -42,6 +37,7 @@ jq
 ripgrep
 fd
 fzf
+gum # the menus of bin/configure_host
 bat
 eza
 tree

@@ -1,0 +1,10 @@
+# Optional apps for laptops only (device=laptop). Installed with yay (repo and AUR mixed).
+# One package per line; text after "#" is ignored.
+
+moonlight-qt # game streaming client; the server is in desktop.txt
+# Fingerprint reader: enroll once with fprintd-enroll; hyprlock then accepts it.
+fprintd
+# Firmware updates (BIOS, docks, fingerprint readers): fwupdmgr refresh, then
+# fwupdmgr update, with the charger connected. Never run by the installer.
+fwupd
+sof-firmware # sound on recent Intel laptops

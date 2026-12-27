@@ -5,7 +5,6 @@ golang.org/x/tools/gopls@latest
 golang.org/x/tools/cmd/goimports@latest
 mvdan.cc/gofumpt@latest
 github.com/segmentio/golines@latest
-# Pinned to v1: v2 changed the config format, and projects still use v1 configs.
-github.com/golangci/golangci-lint/cmd/golangci-lint@v1.64.8
+github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
 # To-do list CLI; the ndo skill (modules/claude) uses it.
 github.com/byte4cat/ndo@latest

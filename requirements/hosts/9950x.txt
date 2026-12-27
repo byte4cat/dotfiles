@@ -46,6 +46,9 @@ xf86-video-ati
 xf86-video-nouveau
 xf86-video-vmware
 
+# Local language models on the AMD GPU
+ollama-rocm
+
 # GPU monitors
 amdgpu_top
 radeontop

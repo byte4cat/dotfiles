@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+
+# ==============================================================================
+# Ask what this machine should install and save the answers to
+# requirements/hosts/<host>.conf, which `install` reads. Run it again to change
+# them: the menus start with the saved choices. Nothing is uninstalled when a
+# choice is turned off.
+#
+# DOTFILES_HOST picks another machine's file.
+# ==============================================================================
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DOTFILES_DIR="$(dirname "$SCRIPT_DIR")"
+REQUIREMENTS_DIR="$DOTFILES_DIR/requirements"
+source "$DOTFILES_DIR/lib/common"
+source "$DOTFILES_DIR/lib/host_config"
+
+ensure_gum() {
+	command -v gum >/dev/null && return 0
+	info "Installing gum for the menus..."
+	# The keyring first: an old one may not know the key gum is signed with.
+	# This refreshes the databases without upgrading, which is only safe because
+	# the install that follows upgrades everything.
+	sudo pacman -Sy --noconfirm --needed archlinux-keyring
+	sudo pacman -S --noconfirm --needed gum
+}
+
+# join <item>...: the items separated by commas, as gum's --selected wants them
+join() {
+	local IFS=,
+	echo "$*"
+}
+
+# choose_one <header> <preselected> <option>...
+choose_one() {
+	local header="$1" selected="$2"
+	shift 2
+	gum choose --header="$header (Enter: confirm)" --selected="$selected" "$@" ||
+		error "Cancelled; nothing was saved."
+}
+
+# choose_many <header> <preselected, comma separated> <option>...
+# The space bar does not toggle in gum 2.0.2; the header names the keys that do.
+choose_many() {
+	local header="$1" selected="$2"
+	shift 2
+	gum choose --no-limit --height=20 --selected="$selected" \
+		--header="$header (Tab or x: toggle, a: all, Enter: confirm)" "$@" ||
+		error "Cancelled; nothing was saved."
+}
+
+detect_device() {
+	case "$(hostnamectl chassis 2>/dev/null)" in
+	laptop | convertible | tablet | handset) echo laptop ;;
+	*) echo desktop ;;
+	esac
+}
+
+# detect_login: the login screen that is already enabled, else SDDM
+detect_login() {
+	local units
+	units=$(enabled_login_managers)
+	case "$units" in
+	"" | *sddm.service*) echo sddm ;;
+	ly@* | ly-kmsconvt@*) echo ly ;;
+	*) echo keep ;;
+	esac
+}
+
+# use_defaults: what a machine without a saved file starts with
+use_defaults() {
+	local feature
+	host_config=([device]=$(detect_device) [desktops]=hyprland [login]=$(detect_login)
+	[optional_apps]=yes [exclude]="")
+	for feature in "${FEATURES[@]}"; do
+		host_config["$feature"]=yes
+	done
+}
+
+choose_desktops() {
+	local saved chosen=()
+	read -ra saved <<<"${host_config[desktops]}"
+	while ((${#chosen[@]} == 0)); do
+		local answer
+		answer=$(choose_many "Desktops, at least one" "$(join "${saved[@]}")" "${DESKTOPS[@]}")
+		[[ -z "$answer" ]] || mapfile -t chosen <<<"$answer"
+	done
+	host_config[desktops]="${chosen[*]}"
+}
+
+choose_features() {
+	local feature saved=() answer chosen=()
+	for feature in "${FEATURES[@]}"; do
+		! feature_enabled "$feature" || saved+=("$feature")
+	done
+	answer=$(choose_many "Features and their services" "$(join "${saved[@]}")" "${FEATURES[@]}")
+	[[ -z "$answer" ]] || mapfile -t chosen <<<"$answer"
+	for feature in "${FEATURES[@]}"; do
+		host_config["$feature"]=no
+		! contains "$feature" "${chosen[@]}" || host_config["$feature"]=yes
+	done
+}
+
+# choose_apps: tick the optional apps to install. The unticked ones go into
+# exclude, next to excluded packages that are not in this menu.
+choose_apps() {
+	local list pkg excluded apps=() saved=() answer chosen=() result=()
+	read -ra excluded <<<"${host_config[exclude]}"
+	# Read the full lists, without the packages excluded so far.
+	host_config[exclude]=""
+	while IFS= read -r list; do
+		mapfile -t -O "${#apps[@]}" apps < <(read_list "$list")
+	done < <(optional_lists "${host_config[device]}")
+	mapfile -t apps < <(printf '%s\n' "${apps[@]}" | sort -u)
+
+	if feature_enabled optional_apps; then
+		for pkg in "${apps[@]}"; do
+			contains "$pkg" "${excluded[@]}" || saved+=("$pkg")
+		done
+	fi
+	answer=$(choose_many "Optional apps for a ${host_config[device]}" "$(join "${saved[@]}")" "${apps[@]}")
+	[[ -z "$answer" ]] || mapfile -t chosen <<<"$answer"
+
+	for pkg in "${excluded[@]}"; do
+		contains "$pkg" "${apps[@]}" || result+=("$pkg")
+	done
+	host_config[optional_apps]=no
+	if ((${#chosen[@]} > 0)); then
+		host_config[optional_apps]=yes
+		for pkg in "${apps[@]}"; do
+			contains "$pkg" "${chosen[@]}" || result+=("$pkg")
+		done
+	fi
+	host_config[exclude]="${result[*]}"
+}
+
+main() {
+	[[ -t 0 && -t 2 ]] || error "The menus need a terminal. Without one, write $(host_config_file) by hand (keys: lib/host_config)."
+	ensure_gum
+
+	info "Install choices for the host \"$(detect_host)\""
+	if [[ -f "$(host_config_file)" ]]; then
+		load_host_config
+	else
+		use_defaults
+	fi
+
+	host_config[device]=$(choose_one "Device type" "${host_config[device]}" "${DEVICES[@]}")
+	choose_desktops
+	host_config[login]=$(choose_one "Login screen; keep: leave it as it is" "${host_config[login]}" "${LOGINS[@]}")
+	choose_features
+	choose_apps
+
+	save_host_config
+	success "Saved to $(host_config_file); commit it to keep the choices for a reinstall."
+}
+
+main "$@"

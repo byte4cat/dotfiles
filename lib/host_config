@@ -1,0 +1,172 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# Per-machine install choices and the package lists they select.
+# Source it after lib/common, with REQUIREMENTS_DIR set.
+#
+# requirements/hosts/<host>.conf holds one "key=value" per line; text after "#"
+# is ignored. bin/configure_host writes it from menus.
+#   device         desktop | laptop: which requirements/devices/ list applies
+#   desktops       names from requirements/desktops/, separated by spaces
+#   login          sddm | ly | keep (leave the login screen as it is)
+#   network, bluetooth, docker, fail2ban, power
+#                  yes | no: requirements/features/<name>.txt and its service
+#   optional_apps  yes | no: apps.txt, aur-apps.txt and the devices/ list
+#   exclude        packages this machine never installs, separated by spaces;
+#                  packages in base.txt cannot be excluded
+# ==============================================================================
+
+readonly DEVICES=(desktop laptop)
+# Each has a requirements/desktops/<name>.txt.
+readonly DESKTOPS=(hyprland sway i3)
+readonly LOGINS=(sddm ly keep)
+# Each has a requirements/features/<name>.txt.
+readonly FEATURES=(network bluetooth docker fail2ban power)
+
+# Filled by load_host_config, or by bin/configure_host before saving.
+declare -A host_config=()
+
+# contains <word> <item>...
+contains() {
+	local word="$1" item
+	shift
+	for item in "$@"; do
+		[[ "$item" != "$word" ]] || return 0
+	done
+	return 1
+}
+
+host_config_file() {
+	echo "$REQUIREMENTS_DIR/hosts/$(detect_host).conf"
+}
+
+# validate_host_config <file name for messages>: check host_config once, so the
+# rest of the scripts can trust it.
+validate_host_config() {
+	local file="$1" key desktop desktops
+	for key in device desktops login "${FEATURES[@]}" optional_apps; do
+		[[ -n "${host_config[$key]:-}" ]] || error "$file: \"$key\" is missing or empty."
+	done
+	contains "${host_config[device]}" "${DEVICES[@]}" ||
+		error "$file: unknown device \"${host_config[device]}\" (expected: ${DEVICES[*]})."
+	contains "${host_config[login]}" "${LOGINS[@]}" ||
+		error "$file: unknown login \"${host_config[login]}\" (expected: ${LOGINS[*]})."
+	read -ra desktops <<<"${host_config[desktops]}"
+	for desktop in "${desktops[@]}"; do
+		contains "$desktop" "${DESKTOPS[@]}" ||
+			error "$file: unknown desktop \"$desktop\" (expected: ${DESKTOPS[*]})."
+	done
+	for key in "${FEATURES[@]}" optional_apps; do
+		contains "${host_config[$key]}" yes no ||
+			error "$file: \"$key\" must be yes or no, not \"${host_config[$key]}\"."
+	done
+}
+
+# load_host_config: read this machine's file into host_config. The file is
+# parsed, not sourced, so it cannot run commands.
+load_host_config() {
+	local file line key value
+	file=$(host_config_file)
+	[[ -f "$file" ]] || error "No install choices for this machine: $file\nRun bin/configure_host to create it."
+	host_config=()
+	while IFS= read -r line || [[ -n "$line" ]]; do
+		line="${line%%#*}"
+		[[ "$line" =~ [^[:space:]] ]] || continue
+		[[ "$line" == *=* ]] || error "$file: expected key=value, got \"$line\"."
+		read -r key <<<"${line%%=*}"
+		read -r value <<<"${line#*=}"
+		contains "$key" device desktops login "${FEATURES[@]}" optional_apps exclude ||
+			error "$file: unknown key \"$key\"."
+		host_config["$key"]="$value"
+	done <"$file"
+	validate_host_config "$file"
+}
+
+save_host_config() {
+	local file key
+	file=$(host_config_file)
+	validate_host_config "$file"
+	{
+		echo "# Install choices for the host \"$(detect_host)\". Written by bin/configure_host;"
+		echo "# the keys are described in lib/host_config."
+		for key in device desktops login "${FEATURES[@]}" optional_apps exclude; do
+			echo "$key=${host_config[$key]:-}"
+		done
+	} >"$file"
+}
+
+print_host_config() {
+	local key
+	for key in device desktops login "${FEATURES[@]}" optional_apps exclude; do
+		printf '  %-14s %s\n' "$key" "${host_config[$key]:--}"
+	done
+}
+
+# read_list <file in requirements/>: print one entry per line, without
+# comments, blank lines and the packages this machine excludes.
+read_list() {
+	local file="$REQUIREMENTS_DIR/$1" entry excluded=()
+	[[ -f "$file" ]] || error "Package list not found: $file"
+	# The scripts themselves need what is in base.txt.
+	[[ "$1" == base.txt ]] || read -ra excluded <<<"${host_config[exclude]:-}"
+	while IFS= read -r entry; do
+		contains "$entry" "${excluded[@]}" || echo "$entry"
+	done < <(sed 's/#.*//; s/[[:space:]]*$//; /^[[:space:]]*$/d' "$file")
+}
+
+feature_enabled() {
+	[[ "${host_config[$1]}" == yes ]]
+}
+
+# desktop_lists: each chosen desktop's list, after the shared Wayland one when
+# Hyprland or Sway is among them.
+desktop_lists() {
+	local desktops desktop
+	read -ra desktops <<<"${host_config[desktops]}"
+	if contains hyprland "${desktops[@]}" || contains sway "${desktops[@]}"; then
+		echo desktops/wayland.txt
+	fi
+	for desktop in "${desktops[@]}"; do
+		echo "desktops/$desktop.txt"
+	done
+}
+
+# optional_lists <device>
+optional_lists() {
+	printf '%s\n' apps.txt aur-apps.txt "devices/$1.txt"
+}
+
+# selected_lists: every package list (pacman or yay) this machine installs.
+selected_lists() {
+	local feature host_list
+	printf '%s\n' base.txt dev.txt desktop.txt aur.txt
+	host_list="hosts/$(detect_host).txt"
+	[[ ! -f "$REQUIREMENTS_DIR/$host_list" ]] || echo "$host_list"
+	for feature in "${FEATURES[@]}"; do
+		! feature_enabled "$feature" || echo "features/$feature.txt"
+	done
+	desktop_lists
+	[[ "${host_config[login]}" == keep ]] || echo "login/${host_config[login]}.txt"
+	! feature_enabled optional_apps || optional_lists "${host_config[device]}"
+}
+
+# selected_pkgs: every package this machine installs, one per line.
+selected_pkgs() {
+	local list
+	while IFS= read -r list; do
+		read_list "$list"
+	done < <(selected_lists) | sort -u
+}
+
+# enabled_login_managers: print the unit of every login manager that starts at
+# boot, one per line.
+enabled_login_managers() {
+	local units_dir="${SYSTEMD_UNITS_DIR:-/etc/systemd/system}" unit
+	if [[ -L "$units_dir/display-manager.service" ]]; then
+		basename "$(readlink "$units_dir/display-manager.service")"
+	fi
+	# Ly's units have no display-manager.service alias (ly 1.4.1), so systemd
+	# enables another login manager next to it without complaint.
+	for unit in "$units_dir"/*.wants/ly@*.service "$units_dir"/*.wants/ly-kmsconvt@*.service; do
+		[[ ! -L "$unit" ]] || basename "$unit"
+	done
+}

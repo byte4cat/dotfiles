@@ -1,0 +1,4 @@
+# Feature "fail2ban". Installed with yay (repo and AUR mixed).
+# One package per line; text after "#" is ignored.
+
+fail2ban

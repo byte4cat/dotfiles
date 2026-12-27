@@ -1,0 +1,8 @@
+# Optional apps for fixed desktops only (device=desktop). Installed with yay (repo and AUR mixed).
+# One package per line; text after "#" is ignored.
+
+sunshine # game streaming server; the client is in laptop.txt
+steam
+gamescope
+qemu-full
+virt-manager

@@ -52,11 +52,6 @@ ruff
 uv
 opencode
 
-# Containers
-docker
-docker-compose
-docker-buildx
-
 # Markdown and document conversion
 typst
 python-markdown

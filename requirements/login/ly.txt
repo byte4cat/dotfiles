@@ -1,0 +1,4 @@
+# Login screen "ly". Installed with yay (repo and AUR mixed).
+# One package per line; text after "#" is ignored.
+
+ly

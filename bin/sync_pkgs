@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 
 # ==============================================================================
-# Compare the package lists in requirements/ with this machine. Read-only: it
-# prints the differences and leaves deciding what goes into which list to you.
+# Compare the package lists this machine selects (requirements/hosts/<host>.conf)
+# with what is installed. Read-only: it prints the differences and leaves
+# deciding what goes into which list to you.
 # ==============================================================================
 set -euo pipefail
 
@@ -10,28 +11,18 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DOTFILES_DIR="$(dirname "$SCRIPT_DIR")"
 REQUIREMENTS_DIR="$DOTFILES_DIR/requirements"
 source "$DOTFILES_DIR/lib/common"
+source "$DOTFILES_DIR/lib/host_config"
 
 # Debug packages are pulled in by makepkg, not chosen by hand.
 readonly IGNORE_PATTERN='-debug$'
-
-listed_pkgs() {
-	local file
-	# Every desktop counts, but only this machine's host list.
-	for file in "$REQUIREMENTS_DIR"/*.txt "$REQUIREMENTS_DIR"/desktops/*.txt \
-		"$REQUIREMENTS_DIR/hosts/$(detect_host).txt"; do
-		[[ -f "$file" ]] || continue
-		# go.txt and cargo.txt hold Go modules and crates, not pacman packages.
-		case "$(basename "$file")" in go.txt | cargo.txt) continue ;; esac
-		sed 's/#.*//; s/[[:space:]]*$//; /^[[:space:]]*$/d' "$file"
-	done | sort -u
-}
 
 main() {
 	# Global so the EXIT trap can still see it after main returns.
 	tmp=$(mktemp -d)
 	trap 'rm -rf "${tmp:?}"' EXIT
 
-	listed_pkgs >"$tmp/listed"
+	load_host_config
+	selected_pkgs >"$tmp/listed"
 	pacman -Qqe | grep -vE -e "$IGNORE_PATTERN" | sort -u >"$tmp/explicit"
 	pacman -Qq | sort -u >"$tmp/installed"
 	pacman -Qqm | sort -u >"$tmp/foreign"

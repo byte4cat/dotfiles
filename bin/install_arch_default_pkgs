@@ -3,15 +3,11 @@
 # ==============================================================================
 # Arch Linux System Deployment Script
 #
-# Installs every package listed in requirements/{base,dev,desktop,aur}.txt
-# (plus go.txt and cargo.txt tools), this host's requirements/hosts/<host>.txt
-# and the chosen desktops' requirements/desktops/<desktop>.txt, asks before
-# installing the optional requirements/{apps,aur-apps}.txt, and sets up
-# toolchains and services. Dotfiles are deployed afterwards by `install`
+# Installs the package lists in requirements/ that this machine's
+# requirements/hosts/<host>.conf selects (see lib/host_config; bin/configure_host
+# writes it), go.txt and cargo.txt tools, and sets up toolchains and services.
+# It asks nothing. Dotfiles are deployed afterwards by `install`
 # (sync_dotfiles), followed by bin/post_sync_setup.
-#
-# Usage: install_arch_default_pkgs [hyprland] [sway] [i3]
-#   No desktop given installs all of them.
 # ==============================================================================
 set -euo pipefail
 
@@ -20,42 +16,76 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DOTFILES_DIR="$(dirname "$SCRIPT_DIR")"
 REQUIREMENTS_DIR="$DOTFILES_DIR/requirements"
 source "$DOTFILES_DIR/lib/common"
+source "$DOTFILES_DIR/lib/host_config"
 
-# Each has a requirements/desktops/<name>.txt; `install` offers the same names.
-readonly ALL_DESKTOPS=(hyprland sway i3)
-# Login screen theme (AUR, in aur.txt) and its style, one of the .conf files in
+# Login screen theme (AUR, in login/sddm.txt) and its style, one of the .conf files in
 # /usr/share/sddm/themes/sddm-astronaut-theme/Themes/.
 readonly SDDM_THEME=sddm-astronaut-theme
 readonly SDDM_THEME_STYLE=cyberpunk
+readonly LY_TTY=tty2
 
-# read_list <file>: print one entry per line, without comments and blank lines
-read_list() {
-	local file="$REQUIREMENTS_DIR/$1"
-	[[ -f "$file" ]] || error "Package list not found: $file"
-	sed 's/#.*//; s/[[:space:]]*$//; /^[[:space:]]*$/d' "$file"
-}
+# The AUR resets connections when yay clones many PKGBUILDs at once, which fails
+# the whole list; a test VM needed three attempts for aur.txt (2026-12-27).
+readonly YAY_ATTEMPTS=5
+
+# Optional packages that could not be installed, for the summary at the end.
+failed_optional=()
 
 # pacman_install <list file>
 pacman_install() {
-	local pkgs
-	mapfile -t pkgs < <(read_list "$1")
+	local list pkgs
+	list=$(read_list "$1")
+	[[ -n "$list" ]] || return 0
+	mapfile -t pkgs <<<"$list"
 	sudo pacman -S --noconfirm --needed "${pkgs[@]}"
 }
 
-# aur_install <list file>: yay installs repo and AUR packages alike, so this
-# also serves the lists that mix both (desktops/, hosts/).
-aur_install() {
-	local pkgs attempt
-	mapfile -t pkgs < <(read_list "$1")
-	# yay clones every PKGBUILD at once, and the AUR sometimes resets one of
-	# those connections, which fails the whole list (seen twice in a row in a
-	# test VM, 2026-12-08). --needed makes a retry skip what is already in.
-	for attempt in 1 2 3; do
-		yay -S --noconfirm --needed "${pkgs[@]}" && return 0
-		warn "yay failed on $1 (attempt $attempt of 3)."
-		sleep 10
+# yay_install <attempts> <package>...: yay installs repo and AUR packages alike.
+# --needed makes a retry skip what is already in. yay can skip a package it does
+# not find and still exit 0 (13.1.1), so ask pacman what is really installed.
+yay_install() {
+	local attempts="$1" attempt missing
+	shift
+	for ((attempt = 1; attempt <= attempts; attempt++)); do
+		if yay -S --noconfirm --needed "$@"; then
+			missing=$(pacman -T "$@" || true)
+			[[ -n "$missing" ]] || return 0
+			warn "Not installed: ${missing//$'\n'/ }"
+		fi
+		warn "yay failed (attempt $attempt of $attempts)."
+		((attempt == attempts)) || sleep 10
 	done
-	error "Could not install the packages in $1."
+	return 1
+}
+
+# aur_install <list file>: required packages; the install stops without them.
+aur_install() {
+	local list pkgs
+	list=$(read_list "$1")
+	[[ -n "$list" ]] || return 0
+	mapfile -t pkgs <<<"$list"
+	yay_install "$YAY_ATTEMPTS" "${pkgs[@]}" || error "Could not install the packages in $1."
+}
+
+# install_optional_apps: a package that fails here is reported at the end; it
+# does not keep the rest of the setup from running.
+install_optional_apps() {
+	local lists list entries pkgs=() missing pkg
+	lists=$(optional_lists "${host_config[device]}")
+	while IFS= read -r list; do
+		entries=$(read_list "$list")
+		[[ -z "$entries" ]] || mapfile -t -O "${#pkgs[@]}" pkgs <<<"$entries"
+	done <<<"$lists"
+	((${#pkgs[@]} > 0)) || return 0
+	yay_install 2 "${pkgs[@]}" && return 0
+
+	# One bad package can fail the whole list, so try the missing ones alone.
+	# pacman -T prints what is not installed and exits non-zero if there is any.
+	missing=$(pacman -T "${pkgs[@]}" || true)
+	while IFS= read -r pkg; do
+		[[ -n "$pkg" ]] || continue
+		yay_install 1 "$pkg" || failed_optional+=("$pkg")
+	done <<<"$missing"
 }
 
 # install_host_packages: kernel, boot and drivers from hosts/<host>.txt
@@ -69,19 +99,63 @@ install_host_packages() {
 	aur_install "$list"
 }
 
-# install_desktops <desktop>...: each desktop's list, plus the shared Wayland
-# one when Hyprland or Sway is among them.
 install_desktops() {
-	local desktop
-	for desktop in "$@"; do
-		if [[ "$desktop" == hyprland || "$desktop" == sway ]]; then
-			aur_install desktops/wayland.txt
-			break
-		fi
-	done
-	for desktop in "$@"; do
-		aur_install "desktops/$desktop.txt"
-	done
+	local lists list
+	lists=$(desktop_lists)
+	while IFS= read -r list; do
+		aur_install "$list"
+	done <<<"$lists"
+}
+
+# enable_multilib: steam and the lib32-* packages are in the multilib repo,
+# which a fresh Arch install leaves commented out in pacman.conf.
+enable_multilib() {
+	grep -qE '^(steam|lib32-.*)$' <<<"$(selected_pkgs)" || return 0
+	! grep -qx multilib <<<"$(pacman-conf --repo-list)" || return 0
+	info "Enabling the multilib repo in /etc/pacman.conf"
+	sudo sed -i '/^#\[multilib\]$/,/^#Include/ s/^#//' /etc/pacman.conf
+	grep -qx multilib <<<"$(pacman-conf --repo-list)" ||
+		error "Could not enable multilib; add it to /etc/pacman.conf by hand."
+}
+
+# check_conflicts: stop before changing anything when an installed package
+# conflicts with a selected one. pacman --noconfirm refuses to replace it, which
+# would abort the install halfway.
+check_conflicts() {
+	local pkgs new new_pkgs conflicts found=() conflict missing pkg other
+	pkgs=$(selected_pkgs)
+	new=$(comm -23 <(echo "$pkgs") <(pacman -Qq | sort -u))
+	[[ -n "$new" ]] || return 0
+	mapfile -t new_pkgs <<<"$new"
+
+	# "<package> <conflict>" pairs; names pacman does not know are AUR packages.
+	conflicts=$(xargs env LC_ALL=C pacman -Si <<<"$new" 2>/dev/null | conflict_pairs || true)
+	while read -r pkg conflict; do
+		[[ -n "$conflict" ]] || continue
+		missing=$(pacman -T "$conflict" || true)
+		[[ -n "$missing" ]] || found+=("$pkg conflicts with the installed $conflict")
+	done <<<"$conflicts"
+
+	# The other way round: installed packages that refuse a selected one.
+	conflicts=$(LC_ALL=C pacman -Qi | conflict_pairs)
+	while read -r other conflict; do
+		! contains "$conflict" "${new_pkgs[@]}" || found+=("$conflict conflicts with the installed $other")
+	done <<<"$conflicts"
+
+	((${#found[@]} > 0)) || return 0
+	# Both sides may name the same conflict.
+	printf '  %s\n' "${found[@]}" | sort -u >&2
+	error "Run sudo pacman -Syu first: an upgrade may already solve this. Otherwise remove the installed packages above, or add the selected ones to exclude in $(host_config_file). Then run this again."
+}
+
+# conflict_pairs: turn pacman -Si/-Qi output into "<package> <conflict>" lines
+conflict_pairs() {
+	awk -F ' *: ' '
+		/^Name / { name = $2 }
+		/^Conflicts With / && $2 != "None" {
+			count = split($2, items, /  +/)
+			for (i = 1; i <= count; i++) if (items[i] != "" && items[i] != name) print name, items[i]
+		}'
 }
 
 install_yay() {
@@ -115,12 +189,62 @@ setup_toolchains() {
 	done < <(read_list go.txt)
 }
 
+# warn_other_network_managers: they and NetworkManager can fight over the same
+# network card. Only warn: disabling the wrong one cuts the connection.
+warn_other_network_managers() {
+	local unit
+	for unit in systemd-networkd iwd; do
+		if systemctl is-enabled --quiet "$unit" 2>/dev/null; then
+			warn "$unit is enabled next to NetworkManager; disable the one you do not use before the reboot."
+		fi
+	done
+}
+
+# feature_service <feature>: the systemd service a feature turns on
+feature_service() {
+	case "$1" in
+	network) echo NetworkManager ;;
+	power) echo power-profiles-daemon ;;
+	*) echo "$1" ;;
+	esac
+}
+
+setup_features() {
+	local feature
+	for feature in "${FEATURES[@]}"; do
+		feature_enabled "$feature" || continue
+		aur_install "features/$feature.txt"
+		case "$feature" in
+		docker) setup_docker ;;
+		network)
+			warn_other_network_managers
+			# Two managers fight over the Wi-Fi card, and NetworkManager does not
+			# know the password yet: starting it now could cut the connection this
+			# install is using.
+			if systemctl is-active --quiet systemd-networkd || systemctl is-active --quiet iwd; then
+				sudo systemctl enable NetworkManager
+				warn "NetworkManager will start after a reboot; connect to the Wi-Fi again with nmtui."
+			else
+				sudo systemctl enable --now NetworkManager
+			fi
+			;;
+		*) sudo systemctl enable --now "$(feature_service "$feature")" ;;
+		esac
+	done
+}
+
+# kernel_is_current: false after an upgrade replaced the running kernel. Its
+# modules are gone until a reboot, so nothing that loads netfilter modules works.
+kernel_is_current() {
+	[[ -d "/usr/lib/modules/$(uname -r)" ]]
+}
+
 setup_docker() {
 	info "Setting up docker environment"
 	# After the full upgrade replaces the kernel, the running kernel's modules
 	# are gone until a reboot, and docker cannot load its netfilter modules.
 	# Enable it then, so it starts on the next boot, instead of failing here.
-	if [[ -d "/usr/lib/modules/$(uname -r)" ]]; then
+	if kernel_is_current; then
 		sudo systemctl enable --now docker
 	else
 		sudo systemctl enable docker
@@ -132,11 +256,48 @@ setup_docker() {
 	fi
 }
 
+# setup_login_screen: enable the chosen login manager and no other. Nothing is
+# started or stopped here: that would take over the screen in the middle of the
+# install. It shows up on the next boot.
+setup_login_screen() {
+	local login="${host_config[login]}" units unit enabled=no
+	units=$(enabled_login_managers)
+	if [[ "$login" == keep ]]; then
+		info "Leaving the login screen as it is: ${units:-none enabled}"
+		return 0
+	fi
+	aur_install "login/$login.txt"
+	while IFS= read -r unit; do
+		case "$login:$unit" in
+		*:) ;; # none enabled
+		sddm:sddm.service | ly:ly@* | ly:ly-kmsconvt@*)
+			info "Login manager already enabled: $unit"
+			enabled=yes
+			;;
+		*)
+			warn "Disabling the login manager $unit; $login replaces it."
+			sudo systemctl disable "$unit"
+			;;
+		esac
+	done <<<"$units"
+	if [[ "$enabled" == no ]]; then
+		case "$login" in
+		sddm) sudo systemctl enable sddm ;;
+		ly)
+			# Ly takes over the terminal that getty would show.
+			sudo systemctl disable "getty@$LY_TTY.service"
+			sudo systemctl enable "ly@$LY_TTY.service"
+			;;
+		esac
+	fi
+	[[ "$login" != sddm ]] || setup_sddm_theme
+}
+
 # sddm-astronaut-theme ships several styles and picks one through ConfigFile in
 # its metadata.desktop, which every package update overwrites. SDDM also reads
 # <ConfigFile>.user on top of that file, and no package owns it, so the chosen
 # style is copied there.
-setup_login_screen() {
+setup_sddm_theme() {
 	local theme_dir="/usr/share/sddm/themes/$SDDM_THEME"
 	if [[ ! -f "$theme_dir/metadata.desktop" ]]; then
 		warn "SDDM theme $SDDM_THEME is not installed; keeping the default login screen."
@@ -172,61 +333,71 @@ setup_shell() {
 	fi
 }
 
-main() {
-	local desktops=("$@")
-	((${#desktops[@]} > 0)) || desktops=("${ALL_DESKTOPS[@]}")
-	local desktop
-	for desktop in "${desktops[@]}"; do
-		[[ " ${ALL_DESKTOPS[*]} " == *" $desktop "* ]] ||
-			error "Unknown desktop: $desktop (expected: ${ALL_DESKTOPS[*]})"
+print_summary() {
+	local feature service services=(cronie)
+	for feature in "${FEATURES[@]}"; do
+		! feature_enabled "$feature" || services+=("$(feature_service "$feature")")
 	done
-
-	info "=== [1/6] System Base ==="
-	if confirm "Perform a full system upgrade?"; then
-		# On a system that has not been updated for a while, packages may be
-		# signed by keys its keyring does not have yet; update the keyring first.
-		sudo pacman -Sy --noconfirm --needed archlinux-keyring
-		sudo pacman -Su --noconfirm
-	fi
-	pacman_install base.txt
-	install_yay
-	install_host_packages
-	sudo systemctl enable --now NetworkManager bluetooth fail2ban cronie
-
-	info "=== [2/6] Developer Tooling ==="
-	pacman_install dev.txt
-	setup_toolchains
-	setup_docker
-
-	info "=== [3/6] Desktop Environment (${desktops[*]}) ==="
-	pacman_install desktop.txt
-	install_desktops "${desktops[@]}"
-	sudo systemctl enable --now power-profiles-daemon
-	# Enable only: starting the display manager here would take over the
-	# screen in the middle of the install. It shows up on the next boot.
-	sudo systemctl enable sddm
-
-	info "=== [4/6] AUR Packages ==="
-	aur_install aur.txt
-	setup_login_screen
-	if confirm "Install optional apps (requirements/apps.txt, aur-apps.txt)?"; then
-		pacman_install apps.txt
-		aur_install aur-apps.txt
-	fi
-
-	info "=== [5/6] Fonts & Shell ==="
-	install_purchased_fonts
-	setup_shell
-
-	info "=== [6/6] Environment Check ==="
-	local service
-	for service in NetworkManager bluetooth fail2ban cronie power-profiles-daemon docker; do
+	for service in "${services[@]}"; do
 		if systemctl is-active --quiet "$service"; then
 			success "$service is running."
 		else
 			warn "$service is NOT running!"
 		fi
 	done
+	if ((${#failed_optional[@]} > 0)); then
+		warn "Optional apps that could not be installed: ${failed_optional[*]}"
+	fi
+}
+
+# keep_sudo: the AUR, cargo and Go builds can outlast sudo's timeout, and a
+# password prompt halfway would stop an unattended install.
+keep_sudo() {
+	sudo true
+	# No output: the last sleep must not hold open a pipe such as ./install | tee log.
+	while sudo -n true; do sleep 60; done &>/dev/null &
+	# shellcheck disable=SC2064 # the PID is only known here
+	trap "kill $! 2>/dev/null || true" EXIT
+}
+
+main() {
+	load_host_config
+	keep_sudo
+
+	info "=== [1/6] System Base ==="
+	enable_multilib
+	# On a system that has not been updated for a while, packages may be
+	# signed by keys its keyring does not have yet; update the keyring first.
+	sudo pacman -Sy --noconfirm --needed archlinux-keyring
+	check_conflicts
+	# Always upgrade: installing against fresh databases without upgrading is a
+	# partial upgrade, which Arch does not support.
+	sudo pacman -Su --noconfirm
+	pacman_install base.txt
+	install_yay
+	install_host_packages
+	sudo systemctl enable --now cronie
+
+	info "=== [2/6] Developer Tooling ==="
+	pacman_install dev.txt
+	setup_toolchains
+
+	info "=== [3/6] Desktop Environment (${host_config[desktops]}) ==="
+	pacman_install desktop.txt
+	install_desktops
+	setup_features
+
+	info "=== [4/6] AUR Packages ==="
+	aur_install aur.txt
+	setup_login_screen
+	! feature_enabled optional_apps || install_optional_apps
+
+	info "=== [5/6] Fonts & Shell ==="
+	install_purchased_fonts
+	setup_shell
+
+	info "=== [6/6] Environment Check ==="
+	print_summary
 }
 
 main "$@"
