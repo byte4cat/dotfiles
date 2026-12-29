@@ -9,6 +9,18 @@ local function exec(cmd)
 	hl.exec_cmd(cmd)
 end
 
+-- Electron apps read light/dark from the settings portal once at startup and stay light without it.
+-- The GTK portal can be requested before WAYLAND_DISPLAY is imported; it then fails until systemd's
+-- start limit blocks it, so clear that state and start it before the app.
+-- The app still starts if the portal does not.
+local function after_portal(cmd)
+	return "systemctl --user import-environment WAYLAND_DISPLAY; "
+		.. "systemctl --user reset-failed xdg-desktop-portal-gtk.service; "
+		.. "timeout 10 systemctl --user start xdg-desktop-portal-gtk.service; "
+		.. "exec "
+		.. cmd
+end
+
 hl.on("hyprland.start", function()
 	-- DBus/Systemd
 	exec(
@@ -65,8 +77,8 @@ hl.on("hyprland.start", function()
 	end
 
 	-- 通訊與多媒體 (silent 啟動)
-	exec("[workspace special:msg silent] " .. myEnv.workMsg)
-	exec("[workspace special:msg silent] " .. myEnv.personalMsg)
+	exec("[workspace special:msg silent] " .. after_portal(myEnv.workMsg))
+	exec("[workspace special:msg silent] " .. after_portal(myEnv.personalMsg))
 	exec("[workspace special:music silent] " .. myEnv.music)
 
 	-- 預設開啟的主工作區
