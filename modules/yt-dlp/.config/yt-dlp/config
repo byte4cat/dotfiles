@@ -10,7 +10,6 @@
 # 2026-11-19 停用:強制 web,tv 客戶端會讓 YouTube 只剩 360p(SABR),改用 yt-dlp 預設客戶端
 # --extractor-args "youtube:player-client=web,tv;po_token=web.player+getpot;formats=missing_pot;fetch-pot=always;player-params=opi=112496729"
 # --extractor-args "youtube:player-client=ios,tv;formats=missing_pot"
---user-agent "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:123.0) Gecko/20100101 Firefox/123.0"
 # 嵌入字幕
 --embed-subs
 # 嵌入縮圖作為檔案圖示
