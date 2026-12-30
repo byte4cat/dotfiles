@@ -12,7 +12,13 @@
 - 沿用 Git 的預設 GPG 簽章，不要自行略過，我不在電腦前也一樣；只有我明確要求時，該次才不簽署。簽章失敗就停下回報。
 - 每次推送前都要檢查所有的commit都要簽署。
 - remote 一律用 SSH(`ssh://git@github.com/<owner>/<repo>.git`、`ssh://git@git.byte4cat.dev/<owner>/<repo>.git`);我給 `https://` 連結時先轉成 SSH 再設定,每個 remote 只設一個 URL,設完用 `git remote -v` 給我確認。
-- 開 PR 一律先推一般分支,再用該平台的官方 CLI:Forgejo / Gitea(如 git.byte4cat.dev)用 `tea`、GitHub 用 `gh`、GitLab 用 `glab`。不要用 AGit(`git push ... refs/for/<branch>`)或 push option 開 PR。CLI 沒裝或沒登入時,停下來告訴我,不要改用其他方式。
+- 開 PR 一律先推一般分支,再依 remote 所在的平台用對應的 CLI:
+  - GitHub(github.com):用 `gh`(`gh pr create`)。
+  - Forgejo(git.byte4cat.dev):用 `fj`(`fj pr create`)。
+  - Gitea:用 `gt`(`gt pr create`;`tea` 已停止維護,由它取代)。
+  - GitLab:用 `glab`(`glab mr create`)。
+  - 不要用 AGit(`git push ... refs/for/<branch>`、`fj pr create --agit`)或 push option 開 PR。
+  - CLI 沒裝或沒登入時,停下來告訴我,不要改用其他方式。
 
 ## 工作方式
 - 不要用 `ls -la`(我的環境把 ls 設成 eza,可能卡住);不要用單純的 `pkill -f`。
