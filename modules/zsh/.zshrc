@@ -3,6 +3,8 @@ export EDITOR="nvim"
 export PATH="$HOME/.local/bin:$PATH"
 export GPG_TTY=$(tty)
 export DOTFILES_DIR="$HOME/dotfiles"
+# Host fj (Forgejo CLI) uses outside a repository; needs the https:// part
+export FJ_FALLBACK_HOST="https://git.byte4cat.dev"
 
 # Runtimes
 # Go

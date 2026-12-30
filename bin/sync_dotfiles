@@ -14,6 +14,8 @@ DOTFILES_DIR="$(dirname "$SCRIPT_DIR")"
 
 source "$DOTFILES_DIR/lib/common"
 
+readonly FORGEJO_HOST=git.byte4cat.dev
+
 cd_or_error "$DOTFILES_DIR"
 
 prepare_host_files() {
@@ -283,6 +285,35 @@ stow_dotfiles() {
 	success "✅ All dotfiles stowed successfully."
 }
 
+# fj (Forgejo CLI) reads the host of an SSH remote through ~/.ssh/config. Where
+# that maps the host to another address, fj would call the web API on that address
+# and fail, so add an alias back to the real host name. The file also holds this
+# machine's login token, which is why it is edited here and not kept in the repo.
+alias_forgejo_host() {
+	local keys_dir="${XDG_DATA_HOME:-$HOME/.local/share}/forgejo-cli"
+	local keys_file="$keys_dir/keys.json" address current updated tmp
+	command -v ssh >/dev/null && command -v jq >/dev/null || return 0
+
+	address=$(ssh -G "$FORGEJO_HOST" 2>/dev/null </dev/null | awk '$1 == "hostname" { print $2 }') || true
+	[[ -n "$address" && "$address" != "$FORGEJO_HOST" ]] || return 0
+
+	current='{"hosts":{},"aliases":{},"default_ssh":[]}'
+	[[ ! -s "$keys_file" ]] || current=$(<"$keys_file")
+	if ! updated=$(jq --arg address "$address" --arg host "$FORGEJO_HOST" \
+		'.aliases[$address] = $host' 2>/dev/null <<<"$current"); then
+		warn "⚠️ Could not read $keys_file, skipping the fj host alias."
+		return 0
+	fi
+	[[ "$(jq -S . <<<"$updated")" != "$(jq -S . <<<"$current")" || ! -s "$keys_file" ]] || return 0
+
+	mkdir -p "$keys_dir"
+	# mktemp creates the file readable by this user only; mv replaces it in one step.
+	tmp=$(mktemp "$keys_dir/keys.json.XXXXXX")
+	printf '%s\n' "$updated" >"$tmp"
+	mv "$tmp" "$keys_file"
+	info "🔗 fj: $address now means $FORGEJO_HOST"
+}
+
 main() {
 	check_command git stow
 	prepare_host_files
@@ -290,6 +321,7 @@ main() {
 
 	link_librewolf_css
 	link_firefox_css
+	alias_forgejo_host
 
 	if command -v systemctl >/dev/null; then
 		info "Reloading systemd user daemon..."
