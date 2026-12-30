@@ -44,6 +44,10 @@ words
 man-db
 man-pages
 
+# Command line clients of the Git hosts
+forgejo-cli # fj, for git.byte4cat.dev
+github-cli  # gh
+
 # Linters and formatters shared by nvim and the shell (not installed by Mason)
 shellcheck
 shfmt
