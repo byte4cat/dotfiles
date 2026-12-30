@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+
+# ==============================================================================
+# Pick from the packages this machine selects (requirements/hosts/<host>.conf) but
+# does not have yet, and install only those. Unlike `install`, it upgrades nothing, refreshes no
+# package database, and sets up no services, toolchains or dotfiles.
+# ==============================================================================
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DOTFILES_DIR="$(dirname "$SCRIPT_DIR")"
+REQUIREMENTS_DIR="$DOTFILES_DIR/requirements"
+source "$DOTFILES_DIR/lib/common"
+source "$DOTFILES_DIR/lib/host_config"
+
+# missing_pkgs <package>...: print what is not installed, one per line.
+# pacman -T exits non-zero when it prints anything.
+missing_pkgs() {
+	pacman -T "$@" || true
+}
+
+main() {
+	local selected missing chosen pkgs
+	[[ -t 0 && -t 2 ]] || error "The menu needs a terminal."
+	check_command pacman yay gum
+	load_host_config
+
+	selected=$(selected_pkgs)
+	mapfile -t pkgs <<<"$selected"
+	missing=$(missing_pkgs "${pkgs[@]}")
+	if [[ -z "$missing" ]]; then
+		success "Nothing to install."
+		return 0
+	fi
+	mapfile -t pkgs <<<"$missing"
+	# The space bar does not toggle in gum 2.0.2; the header names the keys that do.
+	chosen=$(gum choose --no-limit --height=20 \
+		--header="${#pkgs[@]} not installed yet; pick what to install (Tab or x: toggle, a: all, Enter: confirm)" \
+		"${pkgs[@]}") || error "Cancelled; nothing was installed."
+	if [[ -z "$chosen" ]]; then
+		info "Nothing picked. To stop listing a package here, add it to exclude in $(host_config_file)."
+		return 0
+	fi
+	mapfile -t pkgs <<<"$chosen"
+
+	# No -y: a newer database without a full upgrade is a partial upgrade, which
+	# Arch does not support. yay asks before it installs, and can skip a package
+	# it does not find and still exit 0, so ask pacman what is really there.
+	yay -S --needed "${pkgs[@]}" || true
+	missing=$(missing_pkgs "${pkgs[@]}")
+	[[ -z "$missing" ]] ||
+		error "Not installed: ${missing//$'\n'/ }\nIf a download failed with 404 or a package was not found, the package database is too old: run yay -Syu, then this again."
+	success "Installed: ${pkgs[*]}"
+}
+
+main "$@"

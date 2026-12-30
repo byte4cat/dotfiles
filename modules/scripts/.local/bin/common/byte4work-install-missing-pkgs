@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Run bin/install_missing_pkgs from anywhere.
+set -euo pipefail
+
+exec "${DOTFILES_DIR:-$HOME/dotfiles}/bin/install_missing_pkgs" "$@"

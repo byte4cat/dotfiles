@@ -82,7 +82,7 @@ The machine's install choices (see below) select the rest, all installed via `ya
 - `requirements/devices/`: optional apps for only fixed desktops (`desktop.txt`, e.g. Sunshine) or only laptops (`laptop.txt`, e.g. Moonlight).
 - `requirements/hosts/<hostname>.txt`: kernel, boot and drivers for one machine.
 
-To add or remove packages, edit these files. Run `./bin/sync_pkgs` to compare the lists this machine selects with what is installed.
+To add or remove packages, edit these files. Run `./bin/sync_pkgs` to compare the lists this machine selects with what is installed, and `./bin/install_missing_pkgs` to pick from what is missing and install only that, without upgrading the system.
 
 ### Install choices per machine
 
