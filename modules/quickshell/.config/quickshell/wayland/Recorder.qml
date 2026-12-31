@@ -25,18 +25,19 @@ Scope {
 	// only listens, music only plays.
 	readonly property var streams: Pipewire.nodes.values.filter(node => node.isStream && node.audio)
 	readonly property var call: {
-		const appOf = node => node.properties["application.name"] ?? ""
 		const playing = streams.filter(node => node.type === PwNodeType.AudioOutStream).map(appOf)
 		return streams.find(node => node.type === PwNodeType.AudioInStream && appOf(node) !== "" && playing.includes(appOf(node))) ?? null
 	}
+	// Firefox names the Meet tab on what it plays, not on the microphone
 	readonly property string callTitle: {
 		if (call === null) return ""
-		const media = call.properties["media.name"] ?? ""
-		return media.startsWith("Meet - ") ? media.slice(7) : call.properties["application.name"]
+		const names = streams.filter(node => appOf(node) === appOf(call)).map(node => node.properties["media.name"] ?? "")
+		return names.find(name => name.startsWith("Meet - "))?.slice(7) ?? appOf(call)
 	}
 
 	PwObjectTracker { objects: root.streams }
 
+	function appOf(node: PwNode): string { return node.properties["application.name"] ?? "" }
 	// The call of now, or people in the room when there is none
 	function start(): void {
 		if (recording) return
