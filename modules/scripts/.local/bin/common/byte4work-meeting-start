@@ -7,6 +7,7 @@ set -euo pipefail
 # Also downloaded by byte4work-install-voxtype. More accurate than the 0.6B of
 # dictation, and a meeting can wait for it.
 readonly MODEL="Qwen3-ASR-1.7B-Q8_0.gguf"
+readonly LISTEN_SECS=20 # voxtype loads the model from disk first
 # shellcheck disable=SC2088 # shown to the user, not run
 readonly INSTALLER="~/.local/bin/install/common/byte4work-install-voxtype"
 
@@ -29,6 +30,11 @@ main() {
 	systemctl --user --quiet is-active voxtype || fail "The voxtype service is not running. Run: $INSTALLER"
 	# The time tells meetings of one day apart: the title also names the folder
 	voxtype meeting start --model "$MODEL" --title "$title $(date +%H%M)"
+	# Its streams start muted when the last meeting ended during a pause
+	SECONDS=0
+	until [[ "$(byte4work-meeting-control status)" == recording ]] || ((SECONDS >= LISTEN_SECS)); do
+		sleep 0.2
+	done
 }
 
 main "$@"

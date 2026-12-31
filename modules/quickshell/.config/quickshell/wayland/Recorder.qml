@@ -8,6 +8,7 @@ import QtQuick
 Scope {
 	id: root
 
+	readonly property int endedSeconds: 5 // without the call: pauses, what follows is not the meeting
 	readonly property int graceSeconds: 120 // a dropped call that comes back stays one recording
 	readonly property int offerSeconds: 5 // a short use of the microphone is no call
 	readonly property int offerShownMs: 15000
@@ -15,12 +16,13 @@ Scope {
 	readonly property int startSeconds: 20 // to load the model from disk
 	readonly property string inPerson: "In-person meeting"
 
-	property string status: "idle" // of voxtype: idle, recording, paused
+	property string status: "idle" // idle, recording, paused
 	readonly property bool recording: status !== "idle"
 	readonly property bool paused: status === "paused"
 	property string title: ""
 	property int seconds: 0 // recorded, without pauses
 	property bool ofCall: false // a recording that ends with its call
+	property bool waiting: false // paused by itself, until the call is back or graceSeconds are over
 	property bool offered: false // this call was offered or recorded already
 	property bool started: false // from here, so its title and time are known
 
@@ -35,12 +37,14 @@ Scope {
 	readonly property string callTitle: {
 		if (call === null) return ""
 		const names = streams.filter(node => appOf(node) === appOf(call)).map(node => node.properties["media.name"] ?? "")
-		return names.find(name => name.startsWith("Meet - "))?.slice(7) ?? appOf(call)
+		return names.find(name => name.startsWith("Meet - "))?.slice(7) ?? displayName(appOf(call))
 	}
 
 	PwObjectTracker { objects: root.streams }
 
 	function appOf(node: PwNode): string { return node.properties["application.name"] ?? "" }
+	// Zoom calls itself "ZOOM VoiceEngine"
+	function displayName(app: string): string { return app.startsWith("ZOOM") ? "Zoom" : app }
 	// The call of now, or people in the room when there is none
 	function start(): void {
 		if (recording) return
@@ -49,9 +53,26 @@ Scope {
 		started = true
 		run(["byte4work-meeting-start", title])
 	}
-	function togglePause(): void { run(["voxtype", "meeting", paused ? "resume" : "pause"]) }
+	function togglePause(): void {
+		if (waiting) {
+			// The meeting goes on without a call that is noticed: only a click ends it
+			waiting = false
+			ofCall = false
+		}
+		run(["byte4work-meeting-control", paused ? "resume" : "pause"])
+	}
+	function waitForCall(): void {
+		waiting = true
+		run(["byte4work-meeting-control", "pause"])
+	}
+	// The call may be back before the pause is through
+	function resumeWithCall(): void {
+		if (!waiting || !paused || call === null) return
+		waiting = false
+		run(["byte4work-meeting-control", "resume"])
+	}
 	function discard(): void { run(["byte4work-meeting-discard"]) }
-	function stop(): void { run(["voxtype", "meeting", "stop"]) }
+	function stop(): void { run(["byte4work-meeting-control", "stop"]) }
 
 	function run(command: var): void {
 		actionProcess.command = command
@@ -67,11 +88,16 @@ Scope {
 		followCall()
 	}
 
-	onCallChanged: followCall()
+	onCallChanged: {
+		followCall()
+		resumeWithCall()
+	}
+	onPausedChanged: resumeWithCall()
 	onRecordingChanged: {
 		if (call !== null) offered = true
 		if (!recording) {
 			ofCall = false
+			waiting = false
 			started = false
 		} else if (started) followCall()
 		else latestProcess.running = true
@@ -86,6 +112,7 @@ Scope {
 	function fail(reason: string): void {
 		const summary = started && !recording ? "Not recording" : "Recorder failed"
 		started = started && recording
+		waiting = false
 		Quickshell.execDetached(["notify-send", "--urgency=critical", "--app-name=Meeting recorder", summary, reason])
 	}
 	function timeText(): string {
@@ -105,8 +132,8 @@ Scope {
 	Process {
 		id: statusProcess
 		running: true
-		command: ["voxtype", "meeting", "status", "--json"]
-		stdout: StdioCollector { onStreamFinished: if (text !== "") root.status = JSON.parse(text).status }
+		command: ["byte4work-meeting-control", "status"]
+		stdout: StdioCollector { onStreamFinished: if (text !== "") root.status = text.trim() }
 	}
 	Process {
 		id: latestProcess
@@ -144,6 +171,11 @@ Scope {
 		interval: root.startSeconds * 1000
 		running: root.started && !root.recording
 		onTriggered: root.fail("voxtype did not start. See: journalctl --user -u voxtype")
+	}
+	Timer {
+		interval: root.endedSeconds * 1000
+		running: root.recording && !root.paused && root.ofCall && root.call === null
+		onTriggered: root.waitForCall()
 	}
 	Timer {
 		interval: root.graceSeconds * 1000

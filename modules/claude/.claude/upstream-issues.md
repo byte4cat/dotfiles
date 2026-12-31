@@ -28,6 +28,17 @@ what we do about it until it is fixed, and what to undo afterwards.
 - After the fix: the label could use `cmd[update:0]` with SIGUSR2 and stop polling.
 - Last check: 2026-12-31, pull request open, not merged.
 
+### voxtype: pausing a meeting does not pause it
+
+- Link: none found on 2026-12-31 (repository peteonrails/voxtype); not reported by us
+- Affects: 9950x, voxtype-bin 1.4.3
+- Problem 1: after `voxtype meeting pause` the status is "paused", but audio is still saved and transcribed.
+- Problem 2: `voxtype meeting stop` while paused loses the audio; `mic.opus` and `mixed.opus` are 137 bytes.
+- Measured on 9950x, 2026-12-31: speech played only during the pause was in the audio and in the transcript.
+- Workaround: `byte4work-meeting-control` never calls `voxtype meeting pause`. It mutes the two `parec` streams of voxtype, so silence is recorded, and unmutes them before a stop. Do not pause with the voxtype command itself.
+- After the fix: use `voxtype meeting pause` and `resume` in `byte4work-meeting-control` and remove the muting there and the wait for it in `byte4work-meeting-start`.
+- Last check: 2026-12-31. 2.0.0 (2026-12-29) does not mention it in its release notes; not tested there.
+
 ## Resolved
 
 None yet.

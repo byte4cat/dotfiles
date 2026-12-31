@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# Controls the meeting that voxtype records now:
+#   byte4work-meeting-control status|pause|resume|stop
+# status prints idle, recording or paused.
+#
+# `voxtype meeting pause` is not used: voxtype 1.4.3 goes on recording and
+# transcribing while paused, and a stop while paused loses the audio (measured
+# 2026-12-31). A pause mutes what voxtype listens to instead, so it records silence.
+set -euo pipefail
+
+readonly PAUSED_FILE="${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR is required}/byte4work-meeting-paused"
+
+fail() {
+	echo "$*" >&2
+	exit 1
+}
+
+# The id of the meeting, nothing when there is none
+active_meeting() {
+	voxtype meeting status --json | jq -r 'select(.active) | .meeting_id // empty'
+}
+
+# Its microphone and its copy of the speakers: index and mute state, one a line.
+# voxtype records with a parec for each.
+streams() {
+	local voxtype_pid recorders
+	voxtype_pid="$(systemctl --user show --property=MainPID --value voxtype)"
+	recorders="$(pgrep --exact parec --parent "$voxtype_pid" | jq -R . | jq -sc .)" || return 0
+	pactl -f json list source-outputs |
+		jq -r --argjson recorders "$recorders" \
+			'.[] | select(.properties["application.process.id"] | IN($recorders[])) | "\(.index) \(.mute)"'
+}
+
+set_mute() {
+	local wanted="$1" index muted
+	while read -r index muted; do
+		if [[ "$muted" != "$wanted" ]]; then
+			pactl set-source-output-mute "$index" "$wanted"
+		fi
+	done < <(streams)
+}
+
+is_paused() {
+	[[ -f "$PAUSED_FILE" && "$(<"$PAUSED_FILE")" == "$1" ]]
+}
+
+main() {
+	local meeting
+	meeting="$(active_meeting)"
+	if [[ -z "$meeting" ]]; then
+		[[ "${1:-}" == status ]] || fail "No meeting is being recorded"
+		echo idle
+		return
+	fi
+
+	case "${1:-}" in
+	status)
+		# Again each time: voxtype opens new streams when a device changes, and the
+		# sound server gives those the mute state of the last ones
+		if is_paused "$meeting"; then
+			set_mute true
+			echo paused
+		else
+			set_mute false
+			echo recording
+		fi
+		;;
+	pause)
+		echo "$meeting" >"$PAUSED_FILE"
+		set_mute true
+		;;
+	resume)
+		rm -f "$PAUSED_FILE"
+		set_mute false
+		;;
+	stop)
+		# The mute state would stay for the next meeting
+		rm -f "$PAUSED_FILE"
+		set_mute false
+		voxtype meeting stop
+		;;
+	*) fail "usage: byte4work-meeting-control status|pause|resume|stop" ;;
+	esac
+}
+
+main "$@"

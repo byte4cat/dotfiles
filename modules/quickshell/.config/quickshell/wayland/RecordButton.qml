@@ -2,7 +2,8 @@ import Quickshell
 import QtQuick
 
 // There during a call and while recording. Click: record the call, or open the
-// window to pause and stop.
+// window to pause and stop. The red dot blinks when the call is gone: paused until
+// it is back.
 Item {
 	id: root
 
@@ -18,19 +19,29 @@ Item {
 		spacing: 6
 		anchors.verticalCenter: parent.verticalCenter
 		Text {
-			visible: !root.recorder.recording || root.recorder.paused
+			visible: !root.recorder.recording || (root.recorder.paused && !root.recorder.waiting)
 			text: root.recorder.paused ? "󰏤" : "󰻂"
 			color: area.containsMouse ? root.theme.colAccent : root.theme.colMuted
 			font { family: root.theme.fontFamily; pixelSize: root.theme.fontSize + 2 }
 			anchors.verticalCenter: parent.verticalCenter
 		}
 		Rectangle {
-			visible: root.recorder.recording && !root.recorder.paused
+			id: dot
+			property bool lit: true
+			visible: root.recorder.recording && (!root.recorder.paused || root.recorder.waiting)
+			opacity: lit || !root.recorder.waiting ? 1 : 0.15
 			width: 9
 			height: 9
 			radius: 4.5
 			color: root.theme.colCritical
 			anchors.verticalCenter: parent.verticalCenter
+			// Steps, no fading: that would keep the GPU busy
+			Timer {
+				interval: 600
+				running: root.recorder.waiting
+				repeat: true
+				onTriggered: dot.lit = !dot.lit
+			}
 		}
 		BarLabel {
 			visible: root.recorder.recording
@@ -76,6 +87,13 @@ Item {
 				text: root.recorder.title
 				width: buttons.width
 				elide: Text.ElideRight
+			}
+			BarLabel {
+				visible: root.recorder.waiting
+				theme: root.theme
+				text: "Call ended, saving soon"
+				color: root.theme.colMuted
+				font { bold: false; pixelSize: 12 }
 			}
 			Row {
 				id: buttons
