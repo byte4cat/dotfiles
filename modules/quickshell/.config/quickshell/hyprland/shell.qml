@@ -1,7 +1,8 @@
 //@ pragma UseQApplication
+// Without a theme, tray icons given by name (fcitx5: input-keyboard-symbolic) are missing
+//@ pragma IconTheme breeze-dark
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Io
 import Quickshell.Hyprland
 import Quickshell.Services.SystemTray
 import QtQuick
@@ -16,10 +17,7 @@ ShellRoot {
 	readonly property color defFg: "#a9b1d6"
 	readonly property color defMuted: "#444b6a"
 	readonly property color defCyan: "#0db9d7"
-	readonly property color defPurple: "#ad8ee6"
-	readonly property color defRed: "#f7768e"
 	readonly property color defYellow: "#e0af68"
-	readonly property color defBlue: "#7aa2f7"
 
 	// --- 安全獲取函數 ---
 	function getColor(val, fallback) {
@@ -31,178 +29,37 @@ ShellRoot {
 	property color colFg: getColor(Colors?.md3?.on_background, defFg)
 	property color colMuted: getColor(Colors?.md3?.outline, defMuted)
 	property color colCyan: getColor(Colors?.md3?.primary, defCyan)
-	property color colPurple: getColor(Colors?.md3?.secondary, defPurple)
-	property color colRed: getColor(Colors?.md3?.error, defRed)
-	property color colYellow: getColor(Colors?.md3?.tertiary, defYellow)
-	property color colBlue: getColor(Colors?.md3?.primary_container, defBlue)
+	property color colAccent: colCyan
+	property color colDim: getColor(Colors?.md3?.outline_variant, "#4a4e63")
+	// Fixed: the generated palettes have no yellow and only a pale red
+	readonly property color colWarning: defYellow
+	readonly property color colCritical: "#ff5c6c"
 
 	// Font
 	property string fontFamily: "JetBrainsMono Nerd Font"
 	property int fontSize: 14
 
-	// System info properties
-	property string kernelVersion: "Linux"
-	property int cpuUsage: 0
-	property int memUsage: 0
-	property int diskUsage: 0
-	property int volumeLevel: 0
-	property string activeWindow: "Window"
-	property string currentLayout: "Tile"
+	// Hyprland.activeToplevel stays empty until the focus changes once, this does not
+	readonly property var activeWindow: ToplevelManager.activeToplevel
+	readonly property var hyprWindow: activeWindow === null ? null
+		: Hyprland.toplevels.values.find(t => t.wayland === activeWindow) ?? null
+	// Empty on a workspace without windows
+	readonly property string windowState: !hyprWindow?.workspace?.active ? ""
+		: hyprWindow.workspace.hasFullscreen ? "Fullscreen"
+		: hyprWindow.lastIpcObject.floating ? "Floating" : "Tiled"
 
-	// CPU tracking
-	property var lastCpuIdle: 0
-	property var lastCpuTotal: 0
-
-	// Kernel version
-	Process {
-		id: kernelProc
-		command: ["uname", "-r"]
-		stdout: SplitParser {
-			onRead: data => {
-				if (data) kernelVersion = data.trim()
-			}
-		}
-		Component.onCompleted: running = true
+	function gib(kib: real): string {
+		return (kib / 1048576).toFixed(1) + " GiB"
 	}
 
-	// CPU usage
-	Process {
-		id: cpuProc
-		command: ["sh", "-c", "head -1 /proc/stat"]
-		stdout: SplitParser {
-			onRead: data => {
-				if (!data) return
-				var parts = data.trim().split(/\s+/)
-				var user = parseInt(parts[1]) || 0
-				var nice = parseInt(parts[2]) || 0
-				var system = parseInt(parts[3]) || 0
-				var idle = parseInt(parts[4]) || 0
-				var iowait = parseInt(parts[5]) || 0
-				var irq = parseInt(parts[6]) || 0
-				var softirq = parseInt(parts[7]) || 0
+	SystemStats { id: systemStats }
+	SystemClock { id: clock; precision: SystemClock.Minutes }
 
-				var total = user + nice + system + idle + iowait + irq + softirq
-				var idleTime = idle + iowait
-
-				if (lastCpuTotal > 0) {
-					var totalDiff = total - lastCpuTotal
-					var idleDiff = idleTime - lastCpuIdle
-					if (totalDiff > 0) {
-						cpuUsage = Math.round(100 * (totalDiff - idleDiff) / totalDiff)
-					}
-				}
-				lastCpuTotal = total
-				lastCpuIdle = idleTime
-			}
-		}
-		Component.onCompleted: running = true
-	}
-
-	// Memory usage
-	Process {
-		id: memProc
-		command: ["sh", "-c", "free | grep Mem"]
-		stdout: SplitParser {
-			onRead: data => {
-				if (!data) return
-				var parts = data.trim().split(/\s+/)
-				var total = parseInt(parts[1]) || 1
-				var used = parseInt(parts[2]) || 0
-				memUsage = Math.round(100 * used / total)
-			}
-		}
-		Component.onCompleted: running = true
-	}
-
-	// Disk usage
-	Process {
-		id: diskProc
-		command: ["sh", "-c", "df / | tail -1"]
-		stdout: SplitParser {
-			onRead: data => {
-				if (!data) return
-				var parts = data.trim().split(/\s+/)
-				var percentStr = parts[4] || "0%"
-				diskUsage = parseInt(percentStr.replace('%', '')) || 0
-			}
-		}
-		Component.onCompleted: running = true
-	}
-
-	// Volume level (wpctl for PipeWire)
-	Process {
-		id: volProc
-		command: ["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"]
-		stdout: SplitParser {
-			onRead: data => {
-				if (!data) return
-				var match = data.match(/Volume:\s*([\d.]+)/)
-				if (match) {
-					volumeLevel = Math.round(parseFloat(match[1]) * 100)
-				}
-			}
-		}
-		Component.onCompleted: running = true
-	}
-
-	// Active window title
-	Process {
-		id: windowProc
-		command: ["sh", "-c", "hyprctl activewindow -j | jq -r '.title // empty'"]
-		stdout: SplitParser {
-			onRead: data => {
-				if (data && data.trim()) {
-					activeWindow = data.trim()
-				}
-			}
-		}
-		Component.onCompleted: running = true
-	}
-
-	// Current layout (Hyprland: dwindle/master/floating)
-	Process {
-		id: layoutProc
-		command: ["sh", "-c", "hyprctl activewindow -j | jq -r 'if .floating then \"Floating\" elif .fullscreen == 1 then \"Fullscreen\" else \"Tiled\" end'"]
-		stdout: SplitParser {
-			onRead: data => {
-				if (data && data.trim()) {
-					currentLayout = data.trim()
-				}
-			}
-		}
-		Component.onCompleted: running = true
-	}
-
-	// Slow timer for system stats
-	Timer {
-		interval: 2000
-		running: true
-		repeat: true
-		onTriggered: {
-			cpuProc.running = true
-			memProc.running = true
-			diskProc.running = true
-			volProc.running = true
-		}
-	}
-
-	// Event-based updates for window/layout (instant)
+	// Hyprland does not announce the floating state with the window itself
 	Connections {
 		target: Hyprland
 		function onRawEvent(event) {
-			windowProc.running = true
-			layoutProc.running = true
-		}
-	}
-
-	// Backup timer for window/layout (catches edge cases)
-	Timer {
-		interval: 200
-		running: true
-		repeat: true
-		onTriggered: {
-			windowProc.running = true
-			layoutProc.running = true
+			if (["changefloatingmode", "activewindowv2"].includes(event.name)) Hyprland.refreshToplevels()
 		}
 	}
 
@@ -223,319 +80,155 @@ ShellRoot {
 			implicitHeight: 30
 			color: root.colBg
 
-			margins {
-				top: 0
-				bottom: 0
-				left: 0
-				right: 0
+			// Left: workspaces and the state of the focused window
+			RowLayout {
+				id: leftSide
+				height: parent.height
+				anchors { left: parent.left; leftMargin: 14 }
+				spacing: 12
+
+				Text {
+					id: logo
+					text: ""
+					color: root.colAccent
+					font { family: root.fontFamily; pixelSize: 16 }
+
+					HoverHandler { id: logoHover }
+					HoverPopup {
+						visible: logoHover.hovered
+						theme: root
+						target: logo
+						BarLabel { theme: root; text: "Kernel " + systemStats.kernel }
+					}
+				}
+				Workspaces {
+					theme: root
+					Layout.fillHeight: true
+				}
+				BarSeparator { theme: root; visible: root.windowState !== "" }
+				BarLabel {
+					theme: root
+					visible: root.windowState !== ""
+					text: root.windowState
+					color: root.windowState === "Tiled" ? root.colMuted : root.colAccent
+					bottomPadding: 2 // on the same baseline as the numbers
+				}
 			}
 
-			Rectangle {
-				anchors.fill: parent
-				color: root.colBg
+			// Right: tray and system state
+			RowLayout {
+				id: rightSide
+				height: parent.height
+				anchors { right: parent.right; rightMargin: 14 }
+				spacing: 14
 
 				RowLayout {
-					anchors.fill: parent
-					spacing: 0
-
-					Item { width: 8 }
-
-					Rectangle {
-						Layout.preferredWidth: 30
-						Layout.preferredHeight: 24
-						color: "transparent"
-
-						Text {
-							text: ""
-							color: root.colCyan 
-							font.pixelSize: 16
-							font.family: "JetBrainsMono Nerd Font"
-							anchors.centerIn: parent
-						}
-					}
-
-					Item { width: 8 }
-
+					// An empty layout would still take up spacing
+					visible: SystemTray.items.values.length > 0
+					spacing: 6
+					Layout.alignment: Qt.AlignVCenter
 
 					Repeater {
-						model: 9
+						model: ScriptModel {
+							values: [...SystemTray.items.values]
+						}
 
-						Rectangle {
+						MouseArea {
+							id: delegate
+							required property SystemTrayItem modelData
+							property alias item: delegate.modelData
+
 							Layout.preferredWidth: 20
-							Layout.preferredHeight: parent.height
-							color: "transparent"
+							Layout.preferredHeight: 20
+							Layout.alignment: Qt.AlignVCenter
 
-
-							function getWorkspace(id) {
-								for (let i = 0; i < Hyprland.workspaces.count; i++) {
-									let ws = Hyprland.workspaces.get(i);
-									if (ws.id === id) return ws;
+							acceptedButtons: Qt.LeftButton | Qt.RightButton
+							onClicked: mouse => {
+								if (mouse.button === Qt.RightButton && item.hasMenu) {
+									menuAnchor.open();
+								} else {
+									item.activate(0, 0);
 								}
-								return null;
 							}
 
-							property var ws: {
-								for (let i = 0; i < Hyprland.workspaces.count; i++) {
-									let w = Hyprland.workspaces.get(i);
-									if (w.id === index + 1) return w;
-								}
-								return null;
-							}
-
-							property bool isActive: Hyprland.focusedWorkspace?.id === (index + 1)
-							property bool hasWindows: ws !== null && ws.windows > 0
-
-							Text {
-								text: index + 1
-								color: parent.isActive ? root.colCyan : (parent.hasWindows ? root.colCyan : root.colMuted)
-								font.pixelSize: root.fontSize
-								font.family: root.fontFamily
-								font.bold: true
-								anchors.centerIn: parent
-							}
-
-							Rectangle {
-								width: 20
-								height: 3
-								color: parent.isActive ? root.colPurple : root.colBg
-								anchors.horizontalCenter: parent.horizontalCenter
-								anchors.bottom: parent.bottom
-							}
-
-							MouseArea {
+							Image {
 								anchors.fill: parent
-								onClicked: {
-									Hyprland.dispatch("hl.dsp.focus({ workspace = " + (index + 1) + " })");
+								source: item.icon
+								fillMode: Image.PreserveAspectFit
+							}
+
+							QsMenuAnchor {
+								id: menuAnchor
+								menu: item.menu
+
+								anchor.window: delegate.QsWindow.window
+								anchor.onAnchoring: {
+									const window = delegate.QsWindow.window;
+									const widgetRect = window.contentItem.mapFromItem(delegate, 0, delegate.height, delegate.width, delegate.height);
+									menuAnchor.anchor.rect = widgetRect;
 								}
 							}
 						}
 					}
+				}
 
-					Rectangle {
-						Layout.preferredWidth: 1
-						Layout.preferredHeight: 16
-						Layout.alignment: Qt.AlignVCenter
-						Layout.leftMargin: 8
-						Layout.rightMargin: 8
-						color: root.colMuted
-					}
+				BarSeparator { theme: root; visible: SystemTray.items.values.length > 0 }
 
-					Text {
-						text: currentLayout
-						color: root.colFg
-						font.pixelSize: root.fontSize
-						font.family: root.fontFamily
-						font.bold: true
-						Layout.leftMargin: 5
-						Layout.rightMargin: 5
-					}
+				Stat {
+					theme: root
+					icon: "󰻠"
+					percent: systemStats.cpuPercent
+					warnPercent: 70
+					criticalPercent: 90
+					details: CpuDetails { theme: root; stats: systemStats }
+					onHoveredChanged: systemStats.watchProcesses = hovered
+				}
+				Stat {
+					theme: root
+					icon: "󰍛"
+					percent: systemStats.memoryPercent
+					warnPercent: 75
+					criticalPercent: 90
+					details: MemoryDetails { theme: root; stats: systemStats }
+					onHoveredChanged: systemStats.watchProcesses = hovered
+				}
+				// Swap only takes space once it is really used
+				Stat {
+					visible: percent >= warnPercent
+					theme: root
+					icon: "󰓡"
+					percent: systemStats.swapPercent
+					warnPercent: 25
+					criticalPercent: 60
+					details: MemoryDetails { theme: root; stats: systemStats }
+					onHoveredChanged: systemStats.watchProcesses = hovered
+				}
+				Stat {
+					theme: root
+					icon: "󰋊"
+					percent: systemStats.diskPercent
+					warnPercent: 80
+					criticalPercent: 90
+					details: DiskDetails { theme: root; stats: systemStats }
+				}
+				Volume { theme: root }
 
-					Rectangle {
-						Layout.preferredWidth: 1
-						Layout.preferredHeight: 16
-						Layout.alignment: Qt.AlignVCenter
-						Layout.leftMargin: 2
-						Layout.rightMargin: 8
-						color: root.colMuted
-					}
+				Battery {
+					colFg: root.colFg
+					colMuted: root.colMuted
+					colBg: root.colBg
+					colNormal: root.colFg
+					colCharging: root.colAccent
+					colLow: root.colCritical
+					fontFamily: root.fontFamily
+					fontSize: root.fontSize
+				}
 
-					Text {
-						text: activeWindow
-						color: root.colPurple
-						font.pixelSize: root.fontSize
-						font.family: root.fontFamily
-						font.bold: true
-						Layout.fillWidth: true
-						Layout.leftMargin: 8
-						elide: Text.ElideRight
-						maximumLineCount: 1
-					}
-
-					Rectangle {
-						Layout.preferredWidth: 1
-						Layout.preferredHeight: 16
-						Layout.alignment: Qt.AlignVCenter
-						Layout.leftMargin: 8
-						Layout.rightMargin: 8
-						color: root.colMuted
-					}
-
-					RowLayout {
-						spacing: 6
-						Layout.alignment: Qt.AlignVCenter
-
-						Repeater {
-							model: ScriptModel {
-								values: [...SystemTray.items.values]
-							}
-
-							MouseArea {
-								id: delegate
-								required property SystemTrayItem modelData
-								property alias item: delegate.modelData
-
-								Layout.preferredWidth: 20
-								Layout.preferredHeight: 20
-								Layout.alignment: Qt.AlignVCenter
-
-								acceptedButtons: Qt.LeftButton | Qt.RightButton
-								onClicked: mouse => {
-									if (mouse.button === Qt.RightButton && item.hasMenu) {
-										menuAnchor.open();
-									} else {
-										item.activate(0, 0);
-									}
-								}
-
-								Image {
-									anchors.fill: parent
-									source: item.icon
-									fillMode: Image.PreserveAspectFit
-								}
-
-								QsMenuAnchor {
-									id: menuAnchor
-									menu: item.menu
-
-									anchor.window: delegate.QsWindow.window
-									anchor.onAnchoring: {
-										const window = delegate.QsWindow.window;
-										const widgetRect = window.contentItem.mapFromItem(delegate, 0, delegate.height, delegate.width, delegate.height);
-										menuAnchor.anchor.rect = widgetRect;
-									}
-								}
-							}
-						}
-					}
-
-					Rectangle {
-						Layout.preferredWidth: 1
-						Layout.preferredHeight: 16
-						Layout.alignment: Qt.AlignVCenter
-						Layout.leftMargin: 8
-						Layout.rightMargin: 8
-						color: root.colMuted
-					}
-
-					Text {
-						text: kernelVersion
-						color: root.colRed
-						font.pixelSize: root.fontSize
-						font.family: root.fontFamily
-						font.bold: true
-						Layout.rightMargin: 8
-					}
-
-					Rectangle {
-						Layout.preferredWidth: 1
-						Layout.preferredHeight: 16
-						Layout.alignment: Qt.AlignVCenter
-						Layout.leftMargin: 0
-						Layout.rightMargin: 8
-						color: root.colMuted
-					}
-
-					Text {
-						text: "CPU: " + cpuUsage + "%"
-						color: root.colYellow
-						font.pixelSize: root.fontSize
-						font.family: root.fontFamily
-						font.bold: true
-						Layout.rightMargin: 8
-					}
-
-					Rectangle {
-						Layout.preferredWidth: 1
-						Layout.preferredHeight: 16
-						Layout.alignment: Qt.AlignVCenter
-						Layout.leftMargin: 0
-						Layout.rightMargin: 8
-						color: root.colMuted
-					}
-
-					Text {
-						text: "Mem: " + memUsage + "%"
-						color: root.colCyan
-						font.pixelSize: root.fontSize
-						font.family: root.fontFamily
-						font.bold: true
-						Layout.rightMargin: 8
-					}
-
-					Rectangle {
-						Layout.preferredWidth: 1
-						Layout.preferredHeight: 16
-						Layout.alignment: Qt.AlignVCenter
-						Layout.leftMargin: 0
-						Layout.rightMargin: 8
-						color: root.colMuted
-					}
-
-					Text {
-						text: "Disk: " + diskUsage + "%"
-						color: root.colBlue
-						font.pixelSize: root.fontSize
-						font.family: root.fontFamily
-						font.bold: true
-						Layout.rightMargin: 8
-					}
-
-					Rectangle {
-						Layout.preferredWidth: 1
-						Layout.preferredHeight: 16
-						Layout.alignment: Qt.AlignVCenter
-						Layout.leftMargin: 0
-						Layout.rightMargin: 8
-						color: root.colMuted
-					}
-
-					Text {
-						text: "Vol: " + volumeLevel + "%"
-						color: root.colPurple
-						font.pixelSize: root.fontSize
-						font.family: root.fontFamily
-						font.bold: true
-						Layout.rightMargin: 8
-					}
-
-					Rectangle {
-						Layout.preferredWidth: 1
-						Layout.preferredHeight: 16
-						Layout.alignment: Qt.AlignVCenter
-						Layout.leftMargin: 0
-						Layout.rightMargin: 8
-						color: root.colMuted
-					}
-
-					Battery {
-						colFg: root.colFg
-						colMuted: root.colMuted
-						colBg: root.colBg
-						colNormal: root.colCyan
-						colCharging: root.colYellow
-						colLow: root.colRed
-						fontFamily: root.fontFamily
-						fontSize: root.fontSize
-					}
-
-					Text {
-						id: clockText
-						text: Qt.formatDateTime(new Date(), "ddd, MMM dd - HH:mm")
-						color: root.colCyan
-						font.pixelSize: root.fontSize
-						font.family: root.fontFamily
-						font.bold: true
-						Layout.rightMargin: 8
-
-						Timer {
-							interval: 1000
-							running: true
-							repeat: true
-							onTriggered: clockText.text = Qt.formatDateTime(new Date(), "ddd, MMM dd - HH:mm")
-						}
-					}
-
-					Item { width: 8 }
+				BarSeparator { theme: root }
+				BarLabel {
+					theme: root
+					text: clock.date.toLocaleString(Qt.locale("en_US"), "ddd, MMM d  HH:mm")
+					bottomPadding: 2 // on the same baseline as the numbers
 				}
 			}
 		}

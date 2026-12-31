@@ -122,15 +122,6 @@ RowLayout {
 		font.bold: true
 	}
 
-	Rectangle {
-		Layout.preferredWidth: 1
-		Layout.preferredHeight: 16
-		Layout.alignment: Qt.AlignVCenter
-		Layout.leftMargin: 2
-		Layout.rightMargin: 8
-		color: root.colMuted
-	}
-
 	HoverHandler {
 		id: hover
 	}
