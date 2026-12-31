@@ -1,17 +1,58 @@
 #!/usr/bin/env bash
-# Tells that a meeting is saved; a click on the notification opens its folder.
-# voxtype runs this (meeting.post_meeting_command) once the folder is final.
+# Tells that a meeting is saved; a click on the notification opens its folder, a
+# button has Claude summarize it. Nothing is sent to Claude without that click.
+# voxtype runs this (meeting.post_meeting_command) once the folder is final; the
+# bar runs it with --summarize <folder> for meetings of before.
 set -euo pipefail
 
-notify_and_open() {
-	local dir="$1" title action
-	# The text of a notification is markup
-	title="$(jq -r '.title // "Meeting" | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;")' "$dir/metadata.json")"
-	action="$(notify-send --app-name="Meeting recorder" --icon=audio-input-microphone \
-		--action=default="Open folder" "Recording saved" "$title")"
-	if [[ "$action" == default ]]; then
-		xdg-open "$dir"
+# voxtype is a service and may lack it
+PATH="$HOME/.local/bin/common:$HOME/.local/bin:$PATH"
+
+# The text of a notification is markup
+escape_markup() {
+	sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'
+}
+
+notify() {
+	notify-send --app-name="Meeting recorder" --icon=audio-input-microphone "$@"
+}
+
+meeting_title() {
+	jq -r '.title // "Meeting"' "$1/metadata.json" | escape_markup
+}
+
+can_summarize() {
+	command -v claude >/dev/null &&
+		jq -e '.segments | length > 0' "$1/transcript.json" >/dev/null
+}
+
+summarize() {
+	local dir="$1" title="$2" error
+	while true; do
+		# The button may be clicked long after the summary was made elsewhere
+		[[ -e "$dir/summary.md" ]] || notify --transient "Summarizing" "$title"
+		if [[ -e "$dir/summary.md" ]] || error="$(byte4work-meeting-summarize "$dir" 2>&1)"; then
+			if [[ "$(notify --action=default="Open" "Summary ready" "$title")" == default ]]; then
+				xdg-open "$dir/summary.md"
+			fi
+			return
+		fi
+		error="$(tail -n 1 <<<"$error" | cut -c 1-200 | escape_markup)"
+		[[ "$(notify --urgency=critical --action=retry="Try again" "Not summarized" "$error")" == retry ]] || return 0
+	done
+}
+
+notify_and_act() {
+	local dir="$1" title
+	local actions=(--action=default="Open folder")
+	title="$(meeting_title "$dir")"
+	if can_summarize "$dir"; then
+		actions+=(--action=summarize="Summarize")
 	fi
+	case "$(notify "${actions[@]}" "Recording saved" "$title")" in
+	default) xdg-open "$dir" ;;
+	summarize) summarize "$dir" "$title" ;;
+	esac
 }
 
 # byte4work-meeting-discard is about to delete it
@@ -21,10 +62,16 @@ is_discarded() {
 }
 
 main() {
-	if [[ "${1:-}" == --wait ]]; then
-		notify_and_open "$2"
+	case "${1:-}" in
+	--wait)
+		notify_and_act "$2"
 		return
-	fi
+		;;
+	--summarize)
+		summarize "$2" "$(meeting_title "$2")"
+		return
+		;;
+	esac
 	if is_discarded "${VOXTYPE_MEETING_DIR:?VOXTYPE_MEETING_DIR is required}"; then
 		return
 	fi

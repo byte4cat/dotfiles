@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Prints the latest saved meetings for the bar, newest first, as JSON:
+#   [{ dir, title, started_at, duration_secs, summary }]
+# summary: unavailable (nothing was said, or no Claude Code), possible, running
+# or ready
+set -euo pipefail
+
+readonly COUNT=5
+
+# The bar may lack it
+PATH="$HOME/.local/bin:$PATH"
+
+summary_state() {
+	local dir="$1" lock="${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR is required}/byte4work-summarize-$2"
+	if [[ -e "$dir/summary.md" ]]; then
+		echo ready
+	elif ! command -v claude >/dev/null || ! jq -e '.segments | length > 0' "$dir/transcript.json" >/dev/null 2>&1; then
+		echo unavailable
+	elif [[ -e "$lock" ]] && ! flock --nonblock "$lock" true; then
+		echo running # byte4work-meeting-summarize holds it
+	else
+		echo possible
+	fi
+}
+
+main() {
+	command -v voxtype >/dev/null || { echo "[]"; return; }
+	# One more, the first may be the meeting that is recorded now
+	voxtype meeting list --limit "$((COUNT + 1))" --json |
+		jq -c '.[] | select(.status == "completed")' |
+		while IFS= read -r meeting; do
+			dir="$(jq -r .storage_path <<<"$meeting")"
+			[[ -d "$dir" ]] || continue
+			jq -c --arg summary "$(summary_state "$dir" "$(jq -r .id <<<"$meeting")")" \
+				'{ dir: .storage_path, title, started_at, duration_secs, summary: $summary }' <<<"$meeting"
+		done | jq -sc --argjson count "$COUNT" '.[:$count]'
+}
+
+main "$@"
