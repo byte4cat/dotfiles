@@ -82,3 +82,22 @@ w3d() {
     fi
 }
 
+# Docker on the 9950X is reached over SSH (context and SSH host "ws"). When that machine is asleep or the VPN is off,
+# docker fails slowly with a misleading message, so check first and say what to do.
+docker() {
+    local host
+    # These work without a server; "docker context use default" is the way out.
+    if [[ "$1" != (|context|completion|help|--help|--version|-v) && "$(command docker context show 2>/dev/null)" == "ws" ]]; then
+        host=$(command ssh -T -G ws | awk '$1 == "hostname" { print $2 }')
+        if ! timeout 2 bash -c 'exec 3<>"/dev/tcp/$1/22"' _ "$host" 2>/dev/null; then
+            cat >&2 <<'EOF'
+連不到 9950X,docker 指令沒有執行。
+  1. 不在家的話,先確認 WireGuard 有開
+  2. 9950X 可能睡著了,到 https://center.byte4cat.com 喚醒
+  3. 要改用這台電腦的 Docker:docker context use default
+EOF
+            return 1
+        fi
+    fi
+    command docker "$@"
+}
