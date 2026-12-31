@@ -39,6 +39,16 @@ what we do about it until it is fixed, and what to undo afterwards.
 - After the fix: use `voxtype meeting pause` and `resume` in `byte4work-meeting-control` and remove the muting there and the wait for it in `byte4work-meeting-start`.
 - Last check: 2026-12-31. 2.0.0 (2026-12-29) does not mention it in its release notes; not tested there.
 
+### mt7925: stalls every 15 seconds for 3 minutes after connecting
+
+- Link: none found on 2027-01-01 (openwrt/mt76, web search); not reported by us
+- Affects: x13 (MT7925, Lenovo 17aa:e025), linux 7.3.11.arch1-2, linux-firmware-mediatek 20261224-1. The 9950x has the same chip, driver and firmware (AzureWave 1a3b:6000), not tested there.
+- Problem: after connecting to a Wi-Fi, traffic stops for 0.3-0.9 s every 15 s. It ends by itself after about 186 s. Firmware or driver, not known which.
+- Measured on x13, 2027-01-01: the same on the home router (5180 MHz, power saving off) and on an iPhone hotspot (5745 MHz, power saving on), so it is neither the router nor power saving. No packets lost.
+- Workaround: none needed, wait 3 minutes after connecting.
+- After the fix: nothing to undo.
+- Last check: 2027-01-01.
+
 ## Resolved
 
 None yet.
