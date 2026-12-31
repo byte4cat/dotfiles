@@ -76,6 +76,7 @@ ShellRoot {
 			id: panel
 
 			readonly property int barHeight: 30
+			readonly property int songRoom: 150 // kept free right of the middle for the song
 
 			// The window has room for the open notch; the space beside it is not
 			// drawn and lets clicks through
@@ -153,131 +154,90 @@ ShellRoot {
 				anchors { right: parent.right; rightMargin: 14 }
 				spacing: 14
 
-				RowLayout {
-					// An empty layout would still take up spacing
-					visible: SystemTray.items.values.length > 0
-					spacing: 6
-					Layout.alignment: Qt.AlignVCenter
+				Tray {
+					theme: root
+					room: panel.width / 2 - panel.songRoom - stateSide.width - separator.width - 2 * rightSide.spacing - rightSide.anchors.rightMargin
+				}
+				BarSeparator { id: separator; theme: root; visible: SystemTray.items.values.length > 0 }
 
-					Repeater {
-						model: ScriptModel {
-							values: [...SystemTray.items.values]
-						}
+				RowLayout {
+					id: stateSide
+					spacing: rightSide.spacing
+
+					Stat {
+						theme: root
+						icon: "󰻠"
+						percent: systemStats.cpuPercent
+						warnPercent: 70
+						criticalPercent: 90
+						details: CpuDetails { theme: root; stats: systemStats }
+						onHoveredChanged: systemStats.watchProcesses = hovered
+					}
+					Stat {
+						theme: root
+						icon: "󰍛"
+						percent: systemStats.memoryPercent
+						warnPercent: 75
+						criticalPercent: 90
+						details: MemoryDetails { theme: root; stats: systemStats }
+						onHoveredChanged: systemStats.watchProcesses = hovered
+					}
+					// Swap only takes space once it is really used
+					Stat {
+						visible: percent >= warnPercent
+						theme: root
+						icon: "󰓡"
+						percent: systemStats.swapPercent
+						warnPercent: 25
+						criticalPercent: 60
+						details: MemoryDetails { theme: root; stats: systemStats }
+						onHoveredChanged: systemStats.watchProcesses = hovered
+					}
+					Stat {
+						theme: root
+						icon: "󰋊"
+						percent: systemStats.diskPercent
+						warnPercent: 80
+						criticalPercent: 90
+						details: DiskDetails { theme: root; stats: systemStats }
+					}
+					Volume { theme: root }
+
+					Battery {
+						colFg: root.colFg
+						colMuted: root.colMuted
+						colBg: root.colBg
+						colNormal: root.colFg
+						colCharging: root.colAccent
+						colLow: root.colCritical
+						fontFamily: root.fontFamily
+						fontSize: root.fontSize
+					}
+
+					DockerContext { theme: root }
+					RecordButton { theme: root; recorder: meetingRecorder }
+					NotificationBell { theme: root; notifications: notificationService }
+
+					BarSeparator { theme: root }
+					BarLabel {
+						id: clockLabel
+						theme: root
+						text: clock.date.toLocaleString(Qt.locale("en_US"), "ddd, MMM d  HH:mm")
+						color: clockArea.containsMouse || calendar.visible ? root.colAccent : root.colFg
+						bottomPadding: 2 // on the same baseline as the numbers
 
 						MouseArea {
-							id: delegate
-							required property SystemTrayItem modelData
-							property alias item: delegate.modelData
-
-							Layout.preferredWidth: 20
-							Layout.preferredHeight: 20
-							Layout.alignment: Qt.AlignVCenter
-
-							acceptedButtons: Qt.LeftButton | Qt.RightButton
-							onClicked: mouse => {
-								if (mouse.button === Qt.RightButton && item.hasMenu) {
-									menuAnchor.open();
-								} else {
-									item.activate(0, 0);
-								}
-							}
-
-							Image {
-								anchors.fill: parent
-								source: item.icon
-								fillMode: Image.PreserveAspectFit
-							}
-
-							QsMenuAnchor {
-								id: menuAnchor
-								menu: item.menu
-
-								anchor.window: delegate.QsWindow.window
-								anchor.onAnchoring: {
-									const window = delegate.QsWindow.window;
-									const widgetRect = window.contentItem.mapFromItem(delegate, 0, delegate.height, delegate.width, delegate.height);
-									menuAnchor.anchor.rect = widgetRect;
-								}
-							}
+							id: clockArea
+							anchors.fill: parent
+							hoverEnabled: true
+							onClicked: calendar.visible = !calendar.visible
 						}
-					}
-				}
-
-				BarSeparator { theme: root; visible: SystemTray.items.values.length > 0 }
-
-				Stat {
-					theme: root
-					icon: "󰻠"
-					percent: systemStats.cpuPercent
-					warnPercent: 70
-					criticalPercent: 90
-					details: CpuDetails { theme: root; stats: systemStats }
-					onHoveredChanged: systemStats.watchProcesses = hovered
-				}
-				Stat {
-					theme: root
-					icon: "󰍛"
-					percent: systemStats.memoryPercent
-					warnPercent: 75
-					criticalPercent: 90
-					details: MemoryDetails { theme: root; stats: systemStats }
-					onHoveredChanged: systemStats.watchProcesses = hovered
-				}
-				// Swap only takes space once it is really used
-				Stat {
-					visible: percent >= warnPercent
-					theme: root
-					icon: "󰓡"
-					percent: systemStats.swapPercent
-					warnPercent: 25
-					criticalPercent: 60
-					details: MemoryDetails { theme: root; stats: systemStats }
-					onHoveredChanged: systemStats.watchProcesses = hovered
-				}
-				Stat {
-					theme: root
-					icon: "󰋊"
-					percent: systemStats.diskPercent
-					warnPercent: 80
-					criticalPercent: 90
-					details: DiskDetails { theme: root; stats: systemStats }
-				}
-				Volume { theme: root }
-
-				Battery {
-					colFg: root.colFg
-					colMuted: root.colMuted
-					colBg: root.colBg
-					colNormal: root.colFg
-					colCharging: root.colAccent
-					colLow: root.colCritical
-					fontFamily: root.fontFamily
-					fontSize: root.fontSize
-				}
-
-				DockerContext { theme: root }
-				RecordButton { theme: root; recorder: meetingRecorder }
-				NotificationBell { theme: root; notifications: notificationService }
-
-				BarSeparator { theme: root }
-				BarLabel {
-					id: clockLabel
-					theme: root
-					text: clock.date.toLocaleString(Qt.locale("en_US"), "ddd, MMM d  HH:mm")
-					color: clockArea.containsMouse || calendar.visible ? root.colAccent : root.colFg
-					bottomPadding: 2 // on the same baseline as the numbers
-
-					MouseArea {
-						id: clockArea
-						anchors.fill: parent
-						hoverEnabled: true
-						onClicked: calendar.visible = !calendar.visible
-					}
-					Calendar {
-						id: calendar
-						theme: root
-						target: clockLabel
-						now: clock.date
+						Calendar {
+							id: calendar
+							theme: root
+							target: clockLabel
+							now: clock.date
+						}
 					}
 				}
 			}
