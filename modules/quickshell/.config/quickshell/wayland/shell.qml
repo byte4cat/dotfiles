@@ -106,8 +106,8 @@ ShellRoot {
 			}
 
 
-			NotificationToasts { screen: panel.screen; theme: root; notifications: notificationService; now: clock.date }
-			NotificationCenter { screen: panel.screen; theme: root; notifications: notificationService; now: clock.date }
+			NotificationToasts { screen: panel.screen; theme: root; notifications: notificationService; now: notificationService.now }
+			NotificationCenter { screen: panel.screen; theme: root; notifications: notificationService; now: notificationService.now }
 
 			// Left: workspaces and the state of the focused window
 			RowLayout {

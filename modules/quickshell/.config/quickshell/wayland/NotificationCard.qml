@@ -3,7 +3,8 @@ import Quickshell.Services.Notifications
 import Quickshell.Widgets
 import QtQuick
 
-// One notification. Click: open what it is about; middle click or the cross: dismiss.
+// One notification. Click: open what it is about, or the stack it is on top of;
+// middle click or the cross: dismiss.
 Rectangle {
 	id: root
 
@@ -13,6 +14,9 @@ Rectangle {
 	required property date now
 	property bool showApp: true
 	property int maxLines: 4
+	property bool onStack: false
+	property real backgroundOpacity: 1
+	signal stackOpened()
 	readonly property bool hovered: hover.hovered
 	readonly property bool critical: notification?.urgency === NotificationUrgency.Critical
 	readonly property string picture: {
@@ -24,14 +28,18 @@ Rectangle {
 
 	implicitHeight: content.height + 22
 	radius: 10
-	color: hovered ? Qt.tint(theme.colBg, Qt.alpha(theme.colFg, 0.05)) : theme.colBg
+	color: Qt.alpha(hovered ? Qt.tint(theme.colBg, Qt.alpha(theme.colFg, 0.05)) : theme.colBg, backgroundOpacity)
 	border { width: 1; color: critical ? theme.colCritical : theme.colDim }
 
 	HoverHandler { id: hover }
 	MouseArea {
 		anchors.fill: parent
 		acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-		onClicked: mouse => mouse.button === Qt.MiddleButton ? root.notification.dismiss() : root.notifications.activate(root.notification)
+		onClicked: mouse => {
+			if (mouse.button === Qt.MiddleButton) root.notification.dismiss()
+			else if (root.onStack) root.stackOpened()
+			else root.notifications.activate(root.notification)
+		}
 	}
 
 	ClippingRectangle {

@@ -15,7 +15,8 @@ Scope {
 	property alias quiet: stored.quiet // do not disturb: only critical ones pop up
 	property bool centerOpen: false
 	property var toasts: [] // newest first
-	property var received: ({}) // id => Date
+	property var received: ({}) // id => milliseconds since 1970
+	readonly property alias now: clock.date
 	property var unread: [] // ids that came while the center was closed
 	// Newest first
 	readonly property var all: [...server.trackedNotifications.values].reverse()
@@ -70,6 +71,19 @@ Scope {
 		toasts = []
 	}
 
+	// Only ages need the seconds
+	SystemClock {
+		id: clock
+		precision: SystemClock.Seconds
+		enabled: root.centerOpen || root.toasts.length > 0
+	}
+
+	PersistentProperties {
+		id: kept
+		reloadableId: "notifications"
+		property string received: "{}"
+	}
+
 	NotificationServer {
 		id: server
 		keepOnReload: true
@@ -83,11 +97,15 @@ Scope {
 		onNotification: notification => {
 			const id = notification.id
 			notification.tracked = true
-			root.received[id] = new Date()
+			// After a reload they all come again
+			const before = notification.lastGeneration ? JSON.parse(kept.received)[id] : undefined
+			root.received[id] = before ?? Date.now()
+			kept.received = JSON.stringify(root.received)
 			notification.closed.connect(() => {
 				root.toasts = root.toasts.filter(other => other !== notification)
 				root.unread = root.unread.filter(other => other !== id)
 				delete root.received[id]
+				kept.received = JSON.stringify(root.received)
 			})
 			if (root.centerOpen || notification.lastGeneration) return
 			if (!notification.transient) root.unread = root.unread.filter(other => other !== id).concat(id)

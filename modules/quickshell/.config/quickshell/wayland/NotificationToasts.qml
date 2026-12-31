@@ -36,6 +36,8 @@ PanelWindow {
 				notifications: root.notifications
 				notification: modelData
 				now: root.now
+				// The window behind shines through, less so while it is read
+				backgroundOpacity: hovered ? 0.95 : 0.8
 
 				opacity: 0
 				Component.onCompleted: opacity = 1
