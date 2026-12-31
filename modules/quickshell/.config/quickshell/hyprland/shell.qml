@@ -258,9 +258,24 @@ ShellRoot {
 
 				BarSeparator { theme: root }
 				BarLabel {
+					id: clockLabel
 					theme: root
 					text: clock.date.toLocaleString(Qt.locale("en_US"), "ddd, MMM d  HH:mm")
+					color: clockArea.containsMouse || calendar.visible ? root.colAccent : root.colFg
 					bottomPadding: 2 // on the same baseline as the numbers
+
+					MouseArea {
+						id: clockArea
+						anchors.fill: parent
+						hoverEnabled: true
+						onClicked: calendar.visible = !calendar.visible
+					}
+					Calendar {
+						id: calendar
+						theme: root
+						target: clockLabel
+						now: clock.date
+					}
 				}
 			}
 		}
