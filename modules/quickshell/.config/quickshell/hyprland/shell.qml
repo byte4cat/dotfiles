@@ -53,6 +53,8 @@ ShellRoot {
 	}
 
 	SystemStats { id: systemStats }
+	LyricsSettings { id: lyricsSettings }
+	Lyrics { id: songLyrics; enabled: lyricsSettings.mode !== "off" }
 	SystemClock { id: clock; precision: SystemClock.Minutes }
 
 	// Hyprland does not announce the floating state with the window itself
@@ -77,13 +79,43 @@ ShellRoot {
 				right: true
 			}
 
-			implicitHeight: 30
-			color: root.colBg
+			id: panel
+
+			readonly property int barHeight: 30
+
+			// The window has room for the open notch; the space beside it is not
+			// drawn and lets clicks through
+			implicitHeight: barHeight + notch.maxDrop
+			exclusiveZone: barHeight
+			color: "transparent"
+			mask: Region {
+				item: background
+				Region { item: notch.visible ? notch.inputArea : null }
+				Region { item: notch.visible ? notch.coverArea : null }
+			}
+
+			Rectangle {
+				id: background
+				width: parent.width
+				height: panel.barHeight
+				color: root.colBg
+			}
+			LyricsNotch {
+				id: notch
+				room: Math.min(parent.width / 2 - leftSide.x - leftSide.width, rightSide.x - parent.width / 2)
+				theme: root
+				lyrics: songLyrics
+				screen: panel.screen
+				settings: lyricsSettings
+				barHeight: panel.barHeight
+				anchors.horizontalCenter: parent.horizontalCenter
+			}
+
 
 			// Left: workspaces and the state of the focused window
 			RowLayout {
 				id: leftSide
-				height: parent.height
+				height: panel.barHeight
 				anchors { left: parent.left; leftMargin: 14 }
 				spacing: 12
 
@@ -118,7 +150,7 @@ ShellRoot {
 			// Right: tray and system state
 			RowLayout {
 				id: rightSide
-				height: parent.height
+				height: panel.barHeight
 				anchors { right: parent.right; rightMargin: 14 }
 				spacing: 14
 
