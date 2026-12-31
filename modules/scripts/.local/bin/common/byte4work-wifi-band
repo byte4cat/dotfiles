@@ -40,7 +40,9 @@ setting() {
 # the last scan does not show it, those results are dropped after a while.
 has_5ghz() {
 	local rescan
-	for rescan in no yes yes; do # one scan may miss it
+	for rescan in no yes; do
+		# Seconds without anything on the screen otherwise
+		[[ "$rescan" == no ]] || notify --transient "Wi-Fi Band" "Looking for 5 GHz…"
 		if nmcli -t --escape no -f FREQ,SSID device wifi list --rescan "$rescan" |
 			SSID="$1" awk '
 				{ frequency = $1 + 0; name = substr($0, index($0, ":") + 1) }
@@ -64,11 +66,11 @@ toggle() {
 	local uuid name before after="$BAND_5GHZ"
 	uuid="$(current_wifi)"
 	[[ -n "$uuid" ]] || fail "Not connected to Wi-Fi"
-	name="$(setting "$uuid" connection.id)"
+	name="$(setting "$uuid" 802-11-wireless.ssid)"
 	before="$(setting "$uuid" "$BAND_PROPERTY")"
 	if [[ -n "$before" ]]; then
 		after=""
-	elif ! has_5ghz "$(setting "$uuid" 802-11-wireless.ssid)"; then
+	elif ! has_5ghz "$name"; then
 		fail "$name has no 5 GHz here, so nothing was changed"
 	fi
 
