@@ -55,6 +55,7 @@ ShellRoot {
 	SystemStats { id: systemStats }
 	LyricsSettings { id: lyricsSettings }
 	Lyrics { id: songLyrics; enabled: lyricsSettings.mode !== "off" }
+	Notifications { id: notificationService }
 	SystemClock { id: clock; precision: SystemClock.Minutes }
 
 	// Hyprland does not announce the floating state with the window itself
@@ -111,6 +112,9 @@ ShellRoot {
 				anchors.horizontalCenter: parent.horizontalCenter
 			}
 
+
+			NotificationToasts { screen: panel.screen; theme: root; notifications: notificationService; now: clock.date }
+			NotificationCenter { screen: panel.screen; theme: root; notifications: notificationService; now: clock.date }
 
 			// Left: workspaces and the state of the focused window
 			RowLayout {
@@ -255,6 +259,8 @@ ShellRoot {
 					fontFamily: root.fontFamily
 					fontSize: root.fontSize
 				}
+
+				NotificationBell { theme: root; notifications: notificationService }
 
 				BarSeparator { theme: root }
 				BarLabel {

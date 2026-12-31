@@ -28,7 +28,7 @@ hl.bind(mainMod .. " + D", hl.dsp.exec_cmd(myEnv.launcherCmd))
 hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
 
 -- 視窗輪替與通知控制
-hl.bind(mainMod .. " + N", hl.dsp.exec_cmd("swaync-client -t"))
+hl.bind(mainMod .. " + N", hl.dsp.exec_cmd("quickshell ipc --path $HOME/.config/quickshell/hyprland call notifications toggle"))
 hl.bind(mainMod .. " + SHIFT + N", hl.dsp.window.cycle_next({}))
 
 -- 快捷選單與附加功能
