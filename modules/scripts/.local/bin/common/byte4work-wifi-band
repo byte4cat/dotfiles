@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Keep the current Wi-Fi on 5 GHz, or let it choose between 2.4 and 5 GHz:
-#   byte4work-wifi-band available   succeeds when there is something to choose
+#   byte4work-wifi-band available   succeeds when connected to a Wi-Fi
 #   byte4work-wifi-band toggle      switches and reconnects
 # NetworkManager stores this per network, so other networks are not affected.
 set -euo pipefail
@@ -36,22 +36,24 @@ setting() {
 	nmcli --escape no -g "$2" connection show "$1"
 }
 
-# has_both_bands <ssid>: return 0 when the last scan saw it on 2.4 and 5 GHz
-has_both_bands() {
-	nmcli -t --escape no -f FREQ,SSID device wifi list --rescan no |
-		SSID="$1" awk '
-			{ frequency = $1 + 0; name = substr($0, index($0, ":") + 1) }
-			name == ENVIRON["SSID"] && frequency < 3000 { low = 1 }
-			name == ENVIRON["SSID"] && frequency > 4900 && frequency < 5925 { high = 1 }
-			END { exit !(low && high) }'
+# has_5ghz <ssid>: return 0 when the network is on 5 GHz here. Scans first when
+# the last scan does not show it, those results are dropped after a while.
+has_5ghz() {
+	local rescan
+	for rescan in no yes yes; do # one scan may miss it
+		if nmcli -t --escape no -f FREQ,SSID device wifi list --rescan "$rescan" |
+			SSID="$1" awk '
+				{ frequency = $1 + 0; name = substr($0, index($0, ":") + 1) }
+				name == ENVIRON["SSID"] && frequency > 4900 && frequency < 5925 { found = 1 }
+				END { exit !found }'; then
+			return 0
+		fi
+	done
+	return 1
 }
 
 is_available() {
-	local uuid
-	uuid="$(current_wifi)"
-	[[ -n "$uuid" ]] || return 1
-	# One that is limited already must be able to go back
-	[[ -n "$(setting "$uuid" "$BAND_PROPERTY")" ]] || has_both_bands "$(setting "$uuid" 802-11-wireless.ssid)"
+	[[ -n "$(current_wifi)" ]]
 }
 
 connect() {
@@ -64,7 +66,11 @@ toggle() {
 	[[ -n "$uuid" ]] || fail "Not connected to Wi-Fi"
 	name="$(setting "$uuid" connection.id)"
 	before="$(setting "$uuid" "$BAND_PROPERTY")"
-	[[ -z "$before" ]] || after=""
+	if [[ -n "$before" ]]; then
+		after=""
+	elif ! has_5ghz "$(setting "$uuid" 802-11-wireless.ssid)"; then
+		fail "$name has no 5 GHz here, so nothing was changed"
+	fi
 
 	log_info "setting the band of $name to '${after:-any}'"
 	nmcli connection modify "$uuid" "$BAND_PROPERTY" "$after" || fail "Not allowed to change $name"

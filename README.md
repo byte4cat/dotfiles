@@ -112,7 +112,7 @@ address (`-p 0.0.0.0:8080:80`) to open one.
 ### Laptops
 
 - The bar shows the battery; hover for the charge rate and time left, click the profile icon to switch the power profile.
-- The quick menu has the charge limit, the external monitor modes and, for a Wi-Fi with both 2.4 and 5 GHz, a switch to stay on 5 GHz.
+- The quick menu has the charge limit, the external monitor modes and a switch to keep the current Wi-Fi on 5 GHz.
 - The install menu can turn Caps Lock into Ctrl and swap Win and Alt on the built-in keyboard (Hyprland only). To change it later, run `./bin/configure_host` and `hyprctl reload`.
 - Fingerprint reader: run `fprintd-enroll` once; the lock screen then accepts it next to the password.
 - Firmware updates are never installed automatically: `fwupdmgr refresh && fwupdmgr get-updates`, then `fwupdmgr update`.
