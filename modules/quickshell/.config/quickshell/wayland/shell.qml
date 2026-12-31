@@ -255,6 +255,7 @@ ShellRoot {
 					fontSize: root.fontSize
 				}
 
+				DockerContext { theme: root }
 				RecordButton { theme: root; recorder: meetingRecorder }
 				NotificationBell { theme: root; notifications: notificationService }
 

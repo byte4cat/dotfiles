@@ -547,36 +547,8 @@ action_vpn() {
 
 # ---------- Docker ----------
 
-# Name of both the Docker context and the SSH host; the context exists only on
-# machines that use the Docker of the 9950X. .zshrc_linux checks for it too.
-DOCKER_REMOTE_CONTEXT="ws"
-
-# docker_remote_answers: return 0 when the SSH port of the 9950X is open
-docker_remote_answers() {
-	local host
-	host=$(ssh -T -G "$DOCKER_REMOTE_CONTEXT" | awk '$1 == "hostname" { print $2 }')
-	timeout 2 bash -c 'exec 3<>"/dev/tcp/$1/22"' _ "$host" 2>/dev/null
-}
-
-# Switches where every docker command of this user runs, in open shells too
 action_docker_context() {
-	local target="$DOCKER_REMOTE_CONTEXT" error
-	[[ "$(docker context show)" != "$DOCKER_REMOTE_CONTEXT" ]] || target=default
-
-	log_info "Switching the docker context to $target"
-	if ! error=$(docker context use "$target" 2>&1 >/dev/null); then
-		log_error "failed to switch the docker context: $error"
-		notify -u critical "Docker" "Failed to switch to $target"
-		return 1
-	fi
-
-	if [[ "$target" == default ]]; then
-		notify "Docker: Local 💻" "Commands run on this machine."
-	elif docker_remote_answers; then
-		notify "Docker: Remote 🖥️" "Commands run on the 9950X."
-	else
-		notify -u critical "Docker: Remote, no reply ⚠️" "The 9950X does not answer. It may be asleep, or the VPN is off."
-	fi
+	"$SCRIPTS_COMMON_DIR/byte4work-docker-context" toggle
 }
 
 # ---------- Send to Phone ----------
@@ -723,7 +695,7 @@ entry_available() {
 	case "$1" in
 	action_login_screen) [[ -d /usr/share/sddm/themes/sddm-astronaut-theme ]] ;;
 	action_charge_limit | action_displays) laptop_battery >/dev/null ;;
-	action_docker_context) docker context inspect "$DOCKER_REMOTE_CONTEXT" >/dev/null 2>&1 ;;
+	action_docker_context) "$SCRIPTS_COMMON_DIR/byte4work-docker-context" available ;;
 	*) return 0 ;;
 	esac
 }

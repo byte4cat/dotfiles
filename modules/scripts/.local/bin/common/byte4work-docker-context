@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Where docker commands run, on this machine or on the 9950X:
+#   byte4work-docker-context available   succeeds when this machine can use both
+#   byte4work-docker-context toggle      switches, also for open shells
+# Used by the quick menu and the bar.
+set -euo pipefail
+
+# Name of both the Docker context and the SSH host; the context exists only on
+# machines that use the Docker of the 9950X. .zshrc_linux and DockerContext.qml
+# check for it too.
+readonly REMOTE_CONTEXT="ws"
+
+# shellcheck source=../../lib/byte4work/log.sh
+source "$HOME/.local/lib/byte4work/log.sh"
+
+is_available() {
+	docker context inspect "$REMOTE_CONTEXT" >/dev/null 2>&1
+}
+
+# remote_answers: return 0 when the SSH port of the 9950X is open
+remote_answers() {
+	local host
+	host=$(ssh -T -G "$REMOTE_CONTEXT" | awk '$1 == "hostname" { print $2 }')
+	# shellcheck disable=SC2016 # expanded by the inner bash
+	timeout 2 bash -c 'exec 3<>"/dev/tcp/$1/22"' _ "$host" 2>/dev/null
+}
+
+toggle() {
+	local target="$REMOTE_CONTEXT" error
+	[[ "$(docker context show)" != "$REMOTE_CONTEXT" ]] || target=default
+
+	log_info "switching the docker context to $target"
+	if ! error=$(docker context use "$target" 2>&1 >/dev/null); then
+		log_error "failed to switch the docker context: $error"
+		notify-send --app-name=Docker -u critical "Docker" "Failed to switch to $target"
+		return 1
+	fi
+
+	if [[ "$target" == default ]]; then
+		notify-send --app-name=Docker "Docker: Local 💻" "Commands run on this machine."
+	elif remote_answers; then
+		notify-send --app-name=Docker "Docker: Remote 🖥️" "Commands run on the 9950X."
+	else
+		notify-send --app-name=Docker -u critical "Docker: Remote, no reply ⚠️" "The 9950X does not answer. It may be asleep, or the VPN is off."
+	fi
+}
+
+main() {
+	case "${1:-}" in
+	available) is_available ;;
+	toggle) toggle ;;
+	*)
+		echo "usage: byte4work-docker-context available|toggle" >&2
+		return 1
+		;;
+	esac
+}
+
+main "$@"
