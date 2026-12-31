@@ -15,6 +15,13 @@ Column {
 
 	spacing: 6
 
+	Connections {
+		target: root.notifications
+		function onCenterOpenChanged() {
+			if (root.notifications.centerOpen) root.expanded = false
+		}
+	}
+
 	Item {
 		width: parent.width
 		height: 20
