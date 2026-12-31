@@ -50,6 +50,7 @@ Scope {
 		run(["byte4work-meeting-start", title])
 	}
 	function togglePause(): void { run(["voxtype", "meeting", paused ? "resume" : "pause"]) }
+	function discard(): void { run(["byte4work-meeting-discard"]) }
 	function stop(): void { run(["voxtype", "meeting", "stop"]) }
 
 	function run(command: var): void {

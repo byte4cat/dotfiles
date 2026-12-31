@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Stops the meeting that voxtype records now and deletes it: audio, transcript
+# and index entry. Meetings that are already saved are never touched.
+set -euo pipefail
+
+readonly FINISH_SECS=120 # voxtype first writes the rest of the transcript
+
+fail() {
+	echo "$*" >&2
+	exit 1
+}
+
+main() {
+	local status id
+	status="$(voxtype meeting status --json)"
+	id="$(jq -r 'select(.active) | .meeting_id // empty' <<<"$status")"
+	[[ -n "$id" ]] || fail "No meeting is being recorded"
+
+	# byte4work-meeting-saved stays silent about this one
+	echo "$id" >"${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR is required}/byte4work-meeting-discarded"
+	voxtype meeting stop
+	SECONDS=0
+	while voxtype meeting status --json | jq -e --arg id "$id" '.active and .meeting_id == $id' >/dev/null; do
+		((SECONDS < FINISH_SECS)) || fail "The recording did not stop, so it was not deleted"
+		sleep 0.2
+	done
+	voxtype meeting delete --force "$id"
+}
+
+main "$@"

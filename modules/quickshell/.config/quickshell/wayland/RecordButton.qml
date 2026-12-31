@@ -74,11 +74,33 @@ Item {
 				theme: root.theme
 				textFormat: Text.PlainText
 				text: root.recorder.title
-				width: 240
+				width: buttons.width
 				elide: Text.ElideRight
 			}
 			Row {
+				id: buttons
 				spacing: 8
+				// There is no way back, so it takes a second click
+				TextButton {
+					id: discardButton
+					property bool asked: false
+					theme: root.theme
+					text: asked ? "Confirm?" : "Discard"
+					tint: asked ? root.theme.colCritical : root.theme.colMuted
+					onUsed: {
+						if (!asked) {
+							asked = true
+							return
+						}
+						controls.visible = false
+						root.recorder.discard()
+					}
+					Timer {
+						interval: 4000
+						running: discardButton.asked
+						onTriggered: discardButton.asked = false
+					}
+				}
 				TextButton {
 					theme: root.theme
 					text: root.recorder.paused ? "Resume" : "Pause"

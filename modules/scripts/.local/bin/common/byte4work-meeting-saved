@@ -14,13 +14,22 @@ notify_and_open() {
 	fi
 }
 
+# byte4work-meeting-discard is about to delete it
+is_discarded() {
+	local discarded="${XDG_RUNTIME_DIR:-}/byte4work-meeting-discarded"
+	[[ -f "$discarded" && "$(<"$discarded")" == "$(jq -r .id "$1/metadata.json")" ]]
+}
+
 main() {
 	if [[ "${1:-}" == --wait ]]; then
 		notify_and_open "$2"
 		return
 	fi
+	if is_discarded "${VOXTYPE_MEETING_DIR:?VOXTYPE_MEETING_DIR is required}"; then
+		return
+	fi
 	# voxtype kills its command after a while, the notification may wait for hours
-	setsid --fork "$(realpath "$0")" --wait "${VOXTYPE_MEETING_DIR:?VOXTYPE_MEETING_DIR is required}" >/dev/null 2>&1
+	setsid --fork "$(realpath "$0")" --wait "$VOXTYPE_MEETING_DIR" >/dev/null 2>&1
 }
 
 main "$@"
