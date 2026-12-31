@@ -54,7 +54,7 @@ Scope {
 		actionProcess.running = true
 	}
 	function followCall(): void {
-		if (recording && call !== null && title !== inPerson) ofCall = true
+		if (recording && call !== null && !title.startsWith(inPerson)) ofCall = true
 	}
 	// A bar that starts during a recording: pauses until then count as recorded
 	function resumeFrom(meeting: var): void {

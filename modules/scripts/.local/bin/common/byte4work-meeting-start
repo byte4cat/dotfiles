@@ -27,7 +27,8 @@ main() {
 	command -v jq >/dev/null || fail "jq is not installed. Run: sudo pacman -S jq"
 	model_installed || fail "The speech model $MODEL is not downloaded. Run: $INSTALLER"
 	systemctl --user --quiet is-active voxtype || fail "The voxtype service is not running. Run: $INSTALLER"
-	voxtype meeting start --model "$MODEL" --title "$title"
+	# The time tells meetings of one day apart: the title also names the folder
+	voxtype meeting start --model "$MODEL" --title "$title $(date +%H%M)"
 }
 
 main "$@"
