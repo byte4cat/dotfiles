@@ -68,7 +68,7 @@ hl.on("hyprland.start", function()
 	exec(os.getenv("HOME") .. "/.local/bin/common/byte4work-watch-dots")
 
 	-- 特定 Workspace 預載應用
-	exec("quickshell --config $HOME/.config/quickshell/hyprland/")
+	exec("quickshell --config $HOME/.config/quickshell/wayland/")
 	-- 終端機與 tmux
 	exec("[workspace special:scratchpad-term] " .. myEnv.scratchpad)
 

@@ -22,7 +22,7 @@ exec systemctl --user mask --runtime --now swaync.service dunst.service
 exec_always fcitx5 -d
 exec_always elephant
 # The same bar as on Hyprland; PATH is for the scripts its buttons start
-exec_always pkill quickshell; PATH=$my_path quickshell --config $HOME/.config/quickshell/hyprland/
+exec_always pkill quickshell; PATH=$my_path quickshell --config $HOME/.config/quickshell/wayland/
 exec_always pkill swayosd-server; swayosd-server
 
 # 系統主題與外觀設定
@@ -245,7 +245,7 @@ bindsym $mainMod+v exec PATH=$my_path byte4work-toggle-app-workspace sw_spotify 
 bindsym $mainMod+d exec $menu
 bindsym $mainMod+Shift+e exec PATH=$my_path byte4work-walker-emojipicker
 bindsym $mainMod+n cyclenext
-bindsym $mainMod+Shift+n exec quickshell ipc --path $HOME/.config/quickshell/hyprland call notifications toggle
+bindsym $mainMod+Shift+n exec quickshell ipc --path $HOME/.config/quickshell/wayland call notifications toggle
 
 bindsym $mainMod+g layout tabbed
 

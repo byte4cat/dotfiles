@@ -84,7 +84,7 @@ restart_quickshell() {
 		BAR_MONITOR=$(tr '\0' '\n' <"/proc/$pid/environ" | sed -n 's/^BAR_MONITOR=//p')
 		export BAR_MONITOR
 	fi
-	restart_process quickshell quickshell --config "$HOME/.config/quickshell/hyprland/"
+	restart_process quickshell quickshell --config "$HOME/.config/quickshell/wayland/"
 }
 
 main() {
