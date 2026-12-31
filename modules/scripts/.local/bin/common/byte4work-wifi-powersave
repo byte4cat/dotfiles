@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Turn power saving of the current Wi-Fi on or off:
+#   byte4work-wifi-powersave available   succeeds when connected to a Wi-Fi
+#   byte4work-wifi-powersave toggle      switches and reconnects
+# Off makes SSH respond faster, on makes the battery last longer.
+# NetworkManager stores this per network, so other networks are not affected.
+set -euo pipefail
+
+readonly POWERSAVE_PROPERTY="802-11-wireless.powersave"
+readonly CONNECT_TIMEOUT_SECS=25
+
+# shellcheck source=../../lib/byte4work/log.sh
+source "$HOME/.local/lib/byte4work/log.sh"
+
+# nmcli translates some of its output
+export LC_ALL=C
+
+notify() {
+	notify-send --app-name=Wi-Fi --icon=network-wireless "$@"
+}
+
+fail() {
+	log_error "$1"
+	notify --urgency=critical "Wi-Fi Power Saving" "$1"
+	exit 1
+}
+
+# current_wifi: print "<uuid> <device>" of the Wi-Fi connection in use
+current_wifi() {
+	nmcli -t -f TYPE,UUID,DEVICE connection show --active |
+		awk -F: '$1 == "802-11-wireless" && !found { print $2, $3; found = 1 }'
+}
+
+# setting <uuid> <property>
+setting() {
+	nmcli --escape no -g "$2" connection show "$1"
+}
+
+# powersave_state <device>: print what the card really does, "on" or "off"
+powersave_state() {
+	iw dev "$1" get power_save | awk '/^Power save:/ { print $3 }'
+}
+
+is_available() {
+	command -v iw >/dev/null && [[ -n "$(current_wifi)" ]]
+}
+
+connect() {
+	nmcli --wait "$CONNECT_TIMEOUT_SECS" connection up "$1" >/dev/null
+}
+
+toggle() {
+	local wifi uuid device name before after target
+	wifi="$(current_wifi)"
+	[[ -n "$wifi" ]] || fail "Not connected to Wi-Fi"
+	read -r uuid device <<<"$wifi"
+	name="$(setting "$uuid" 802-11-wireless.ssid)"
+	before="$(setting "$uuid" "$POWERSAVE_PROPERTY")"
+	# "enable" and not "default", which leaves the card as the last network set it
+	case "$(powersave_state "$device")" in
+	on) target=off after=disable ;;
+	off) target=on after=enable ;;
+	*) fail "Could not read the power saving state of $device" ;;
+	esac
+
+	log_info "turning power saving $target for $name"
+	nmcli connection modify "$uuid" "$POWERSAVE_PROPERTY" "$after" || fail "Not allowed to change $name"
+	if ! connect "$uuid"; then
+		nmcli connection modify "$uuid" "$POWERSAVE_PROPERTY" "$before"
+		connect "$uuid" || fail "Could not reconnect to $name"
+		fail "No connection to $name that way, so nothing was changed"
+	fi
+	[[ "$(powersave_state "$device")" == "$target" ]] || fail "$device did not turn power saving $target"
+
+	if [[ "$target" == off ]]; then
+		notify "Wi-Fi Power Saving: Off" "$name responds faster and uses more battery"
+	else
+		notify "Wi-Fi Power Saving: On" "$name uses less battery and responds slower"
+	fi
+}
+
+main() {
+	case "${1:-}" in
+	available) is_available ;;
+	toggle) toggle ;;
+	*)
+		echo "usage: byte4work-wifi-powersave available|toggle" >&2
+		return 1
+		;;
+	esac
+}
+
+main "$@"
