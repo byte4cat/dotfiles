@@ -37,10 +37,10 @@ hl.on("hyprland.start", function()
 	exec("tomat daemon start")
 
 	-- UI 相關應用
-	-- Quickshell shows the notifications. Masked until the next boot, because an
-	-- early notification would make D-Bus start swaync, which then keeps the name.
-	-- Sway still uses swaync and starts it directly.
-	exec("systemctl --user mask --runtime --now swaync.service")
+	-- Quickshell shows the notifications. The others are masked until the next boot:
+	-- an early notification would make D-Bus start one, which then keeps the name.
+	-- i3 uses dunst and starts it directly.
+	exec("systemctl --user mask --runtime --now swaync.service dunst.service")
 	exec("elephant")
 	exec("swayosd-server")
 

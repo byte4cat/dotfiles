@@ -76,25 +76,22 @@ restart_input_method() {
 	restart_unit "$FCITX_UNIT" fcitx5
 }
 
+# Hyprland and Sway share the bar, and it shows the notifications too
 restart_quickshell() {
-	restart_process quickshell quickshell --config "$HOME/.config/quickshell/${1,,}/"
-}
-
-# restart_notifications <desktop>: Quickshell shows them on Hyprland, swaync on Sway
-restart_notifications() {
-	case "${1,,}" in
-	hyprland) restart_quickshell "$1" ;;
-	*) restart_unit swaync.service swaync ;;
-	esac
+	local pid
+	# Sway sets BAR_MONITOR for the bar only, so take it over from the running one
+	if [[ -z ${BAR_MONITOR:-} ]] && pid=$(pgrep -u "$UID" -o -x quickshell); then
+		BAR_MONITOR=$(tr '\0' '\n' <"/proc/$pid/environ" | sed -n 's/^BAR_MONITOR=//p')
+		export BAR_MONITOR
+	fi
+	restart_process quickshell quickshell --config "$HOME/.config/quickshell/hyprland/"
 }
 
 main() {
 	local target=${1:?usage: byte4work-restart-daemon <quickshell|notifications|osd|launcher|input-method>}
-	local desktop=${XDG_CURRENT_DESKTOP:-hyprland}
 
 	case "$target" in
-	quickshell) restart_quickshell "$desktop" ;;
-	notifications) restart_notifications "$desktop" ;;
+	quickshell | notifications) restart_quickshell ;;
 	osd) restart_process swayosd-server swayosd-server ;;
 	launcher) restart_process elephant elephant ;;
 	input-method) restart_input_method ;;

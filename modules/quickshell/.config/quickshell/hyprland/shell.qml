@@ -3,7 +3,6 @@
 //@ pragma IconTheme breeze-dark
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Hyprland
 import Quickshell.Services.SystemTray
 import QtQuick
 import QtQuick.Layouts
@@ -39,14 +38,14 @@ ShellRoot {
 	property string fontFamily: "JetBrainsMono Nerd Font"
 	property int fontSize: 14
 
-	// Hyprland.activeToplevel stays empty until the focus changes once, this does not
-	readonly property var activeWindow: ToplevelManager.activeToplevel
-	readonly property var hyprWindow: activeWindow === null ? null
-		: Hyprland.toplevels.values.find(t => t.wayland === activeWindow) ?? null
-	// Empty on a workspace without windows
-	readonly property string windowState: !hyprWindow?.workspace?.active ? ""
-		: hyprWindow.workspace.hasFullscreen ? "Fullscreen"
-		: hyprWindow.lastIpcObject.floating ? "Floating" : "Tiled"
+	// The parts that differ between the desktops
+	readonly property var desktop: desktopLoader.item
+	LazyLoader {
+		id: desktopLoader
+		active: true
+		// Sway sets SWAYSOCK; anything else is treated as Hyprland
+		source: Quickshell.env("SWAYSOCK") ? "SwayDesktop.qml" : "HyprlandDesktop.qml"
+	}
 
 	function gib(kib: real): string {
 		return (kib / 1048576).toFixed(1) + " GiB"
@@ -58,17 +57,10 @@ ShellRoot {
 	Notifications { id: notificationService }
 	SystemClock { id: clock; precision: SystemClock.Minutes }
 
-	// Hyprland does not announce the floating state with the window itself
-	Connections {
-		target: Hyprland
-		function onRawEvent(event) {
-			if (["changefloatingmode", "activewindowv2"].includes(event.name)) Hyprland.refreshToplevels()
-		}
-	}
-
 	Variants {
-		// BAR_MONITOR: "bar_monitor" in requirements/hosts/<host>.conf, set by Hyprland's env.lua
-		model: Quickshell.screens.filter(s => !Quickshell.env("BAR_MONITOR") || s.name === Quickshell.env("BAR_MONITOR"))
+		// BAR_MONITOR: "bar_monitor" in requirements/hosts/<host>.conf, set by Hyprland's env.lua and
+		// Sway's config
+		model: Quickshell.screens.filter(s => root.desktop && (!Quickshell.env("BAR_MONITOR") || s.name === Quickshell.env("BAR_MONITOR")))
 
 		PanelWindow {
 			property var modelData
@@ -105,6 +97,7 @@ ShellRoot {
 				id: notch
 				room: Math.min(parent.width / 2 - leftSide.x - leftSide.width, rightSide.x - parent.width / 2)
 				theme: root
+				desktop: root.desktop
 				lyrics: songLyrics
 				screen: panel.screen
 				settings: lyricsSettings
@@ -139,14 +132,15 @@ ShellRoot {
 				}
 				Workspaces {
 					theme: root
+					desktop: root.desktop
 					Layout.fillHeight: true
 				}
-				BarSeparator { theme: root; visible: root.windowState !== "" }
+				BarSeparator { theme: root; visible: root.desktop.windowState !== "" }
 				BarLabel {
 					theme: root
-					visible: root.windowState !== ""
-					text: root.windowState
-					color: root.windowState === "Tiled" ? root.colMuted : root.colAccent
+					visible: root.desktop.windowState !== ""
+					text: root.desktop.windowState
+					color: root.desktop.windowState === "Tiled" ? root.colMuted : root.colAccent
 					bottomPadding: 2 // on the same baseline as the numbers
 				}
 			}

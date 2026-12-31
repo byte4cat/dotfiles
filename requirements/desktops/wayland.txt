@@ -9,7 +9,6 @@ qt6-wayland
 # Shell UI and launchers
 quickshell
 upower # battery state for quickshell
-swaync
 swayosd
 awww
 wofi

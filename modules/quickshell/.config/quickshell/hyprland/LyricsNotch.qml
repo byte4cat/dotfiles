@@ -17,6 +17,7 @@ Item {
 	readonly property alias inputArea: target
 	readonly property var coverArea: sensor.enabled ? sensor : null
 	required property var screen
+	required property var desktop
 	required property int barHeight
 	required property real room // to the nearest item of the bar, from the middle
 
@@ -161,7 +162,7 @@ Item {
 	}
 
 	// Gone as soon as the pointer touches it, so nothing tells when that leaves again:
-	// ask the compositor until then
+	// ask the compositor until then, or come back after a while when it cannot tell
 	Item {
 		id: sensor
 		enabled: root.showLines && !root.showPlayer
@@ -172,14 +173,18 @@ Item {
 		HoverHandler { onHoveredChanged: if (hovered && sensor.enabled) root.steppedAside = true }
 	}
 	Timer {
-		interval: 250
+		readonly property bool canAsk: root.desktop.pointerCommand.length > 0
+		interval: canAsk ? 250 : 5000
 		running: root.steppedAside
 		repeat: true
-		onTriggered: cursorProcess.running = true
+		onTriggered: {
+			if (canAsk) cursorProcess.running = true
+			else root.steppedAside = false
+		}
 	}
 	Process {
 		id: cursorProcess
-		command: ["hyprctl", "cursorpos"]
+		command: root.desktop.pointerCommand
 		stdout: StdioCollector {
 			onStreamFinished: {
 				const [x, y] = text.split(",").map(Number)
