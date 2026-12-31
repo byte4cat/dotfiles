@@ -5,7 +5,8 @@ set -euo pipefail
 
 notify_and_open() {
 	local dir="$1" title action
-	title="$(jq -r '.title // "Meeting"' "$dir/metadata.json")"
+	# The text of a notification is markup
+	title="$(jq -r '.title // "Meeting" | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;")' "$dir/metadata.json")"
 	action="$(notify-send --app-name="Meeting recorder" --icon=audio-input-microphone \
 		--action=default="Open folder" "Recording saved" "$title")"
 	if [[ "$action" == default ]]; then
