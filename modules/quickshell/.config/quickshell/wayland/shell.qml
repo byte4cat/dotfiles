@@ -55,6 +55,7 @@ ShellRoot {
 	LyricsSettings { id: lyricsSettings }
 	Lyrics { id: songLyrics; enabled: lyricsSettings.mode !== "off" }
 	Notifications { id: notificationService }
+	Recorder { id: meetingRecorder }
 	SystemClock { id: clock; precision: SystemClock.Minutes }
 
 	Variants {
@@ -107,7 +108,7 @@ ShellRoot {
 
 
 			NotificationToasts { screen: panel.screen; theme: root; notifications: notificationService; now: notificationService.now }
-			NotificationCenter { screen: panel.screen; theme: root; notifications: notificationService; now: notificationService.now }
+			NotificationCenter { screen: panel.screen; theme: root; recorder: meetingRecorder; notifications: notificationService; now: notificationService.now }
 
 			// Left: workspaces and the state of the focused window
 			RowLayout {
@@ -254,6 +255,7 @@ ShellRoot {
 					fontSize: root.fontSize
 				}
 
+				RecordButton { theme: root; recorder: meetingRecorder }
 				NotificationBell { theme: root; notifications: notificationService }
 
 				BarSeparator { theme: root }

@@ -1,0 +1,99 @@
+import Quickshell
+import QtQuick
+
+// There during a call and while recording. Click: record the call, or open the
+// window to pause and stop.
+Item {
+	id: root
+
+	required property var theme
+	required property Recorder recorder
+
+	visible: recorder.recording || recorder.call !== null
+	implicitWidth: row.width
+	implicitHeight: 24
+
+	Row {
+		id: row
+		spacing: 6
+		anchors.verticalCenter: parent.verticalCenter
+		Text {
+			visible: !root.recorder.recording || root.recorder.paused
+			text: root.recorder.paused ? "󰏤" : "󰻂"
+			color: area.containsMouse ? root.theme.colAccent : root.theme.colMuted
+			font { family: root.theme.fontFamily; pixelSize: root.theme.fontSize + 2 }
+			anchors.verticalCenter: parent.verticalCenter
+		}
+		Rectangle {
+			visible: root.recorder.recording && !root.recorder.paused
+			width: 9
+			height: 9
+			radius: 4.5
+			color: root.theme.colCritical
+			anchors.verticalCenter: parent.verticalCenter
+		}
+		BarLabel {
+			visible: root.recorder.recording
+			theme: root.theme
+			text: root.recorder.timeText()
+			color: root.recorder.paused ? root.theme.colMuted : root.theme.colFg
+			anchors.verticalCenter: parent.verticalCenter
+		}
+	}
+	MouseArea {
+		id: area
+		anchors { fill: parent; margins: -5 }
+		hoverEnabled: true
+		onClicked: {
+			if (root.recorder.recording) controls.visible = !controls.visible
+			else root.recorder.start()
+		}
+	}
+
+	HoverPopup {
+		visible: area.containsMouse && !root.recorder.recording
+		theme: root.theme
+		target: root
+		BarLabel { theme: root.theme; text: "Record " + root.recorder.callTitle; font { bold: false; pixelSize: 12 } }
+	}
+	Connections {
+		target: root.recorder
+		function onRecordingChanged() { if (!root.recorder.recording) controls.visible = false }
+	}
+	HoverPopup {
+		id: controls
+		theme: root.theme
+		target: root
+		grabFocus: true
+		anchor.edges: Edges.Bottom | Edges.Right
+		anchor.gravity: Edges.Bottom | Edges.Left
+
+		Column {
+			spacing: 12
+			BarLabel {
+				theme: root.theme
+				textFormat: Text.PlainText
+				text: root.recorder.title
+				width: 240
+				elide: Text.ElideRight
+			}
+			Row {
+				spacing: 8
+				TextButton {
+					theme: root.theme
+					text: root.recorder.paused ? "Resume" : "Pause"
+					onUsed: root.recorder.togglePause()
+				}
+				TextButton {
+					theme: root.theme
+					text: "Stop"
+					tint: root.theme.colCritical
+					onUsed: {
+						controls.visible = false
+						root.recorder.stop()
+					}
+				}
+			}
+		}
+	}
+}

@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Tells that a meeting is saved; a click on the notification opens its folder.
+# voxtype runs this (meeting.post_meeting_command) once the folder is final.
+set -euo pipefail
+
+notify_and_open() {
+	local dir="$1" title action
+	title="$(jq -r '.title // "Meeting"' "$dir/metadata.json")"
+	action="$(notify-send --app-name="Meeting recorder" --icon=audio-input-microphone \
+		--action=default="Open folder" "Recording saved" "$title")"
+	if [[ "$action" == default ]]; then
+		xdg-open "$dir"
+	fi
+}
+
+main() {
+	if [[ "${1:-}" == --wait ]]; then
+		notify_and_open "$2"
+		return
+	fi
+	# voxtype kills its command after a while, the notification may wait for hours
+	setsid --fork "$(realpath "$0")" --wait "${VOXTYPE_MEETING_DIR:?VOXTYPE_MEETING_DIR is required}" >/dev/null 2>&1
+}
+
+main "$@"

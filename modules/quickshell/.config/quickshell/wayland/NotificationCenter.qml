@@ -9,6 +9,7 @@ PanelWindow {
 	required property var theme
 	required property Notifications notifications
 	required property date now
+	required property Recorder recorder
 	property real opened: notifications.centerOpen ? 1 : 0
 
 	Behavior on opened { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
@@ -54,6 +55,16 @@ PanelWindow {
 			Row {
 				spacing: 6
 				anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+				IconButton {
+					visible: !root.recorder.recording
+					theme: root.theme
+					icon: "󰍬"
+					hint: "Record meeting"
+					onUsed: {
+						root.notifications.centerOpen = false
+						root.recorder.start()
+					}
+				}
 				IconButton { theme: root.theme; icon: "󰹑"; hint: "Capture screen"; command: ["byte4work-wl-screenshot", "full", "edit"]; onUsed: root.notifications.centerOpen = false }
 				IconButton { theme: root.theme; icon: "󰩭"; hint: "Capture region"; command: ["byte4work-wl-screenshot", "region", "edit"]; onUsed: root.notifications.centerOpen = false }
 				IconButton { theme: root.theme; icon: "󰐥"; hint: "Power menu"; command: ["byte4work-walker-power-menu"]; onUsed: root.notifications.centerOpen = false }

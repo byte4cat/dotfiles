@@ -43,3 +43,26 @@ restore_clipboard = true
 # The model writes Simplified Chinese; s2twp converts to Traditional with
 # Taiwan phrasing (软件 -> 軟體). English passes through unchanged.
 command = "opencc -c s2twp"
+
+# Meetings are started from the bar (Recorder.qml in the quickshell module), which
+# also notices calls. Everything stays on this machine.
+[meeting]
+enabled = true
+offer_enable = false
+# Microphone, the other side and both mixed, as Opus next to the transcript
+retain_audio = true
+# A full path: voxtype takes "~" as the name of a folder
+storage_path = "/home/neil/Documents/Recordings"
+# The bar shows the recording; the live view kept the integrated GPU busy
+show_view_on_start = false
+# byte4work-meeting-saved tells when a meeting is saved, errors always notify
+status_notifications = "never"
+post_meeting_command = "/home/neil/.local/bin/common/byte4work-meeting-saved"
+
+[meeting.audio]
+# Below this level (RMS) a chunk gets no transcript. The default of 0.01 skips
+# people who sit far from the microphone.
+vad_threshold = 0.002
+
+[meeting.detect]
+enabled = false

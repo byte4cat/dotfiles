@@ -8,7 +8,7 @@ Rectangle {
 	required property var theme
 	required property string icon
 	required property string hint
-	required property var command
+	property var command: []
 	signal used()
 
 	width: 30
@@ -35,7 +35,7 @@ Rectangle {
 	Timer {
 		id: start
 		interval: 400
-		onTriggered: Quickshell.execDetached(root.command)
+		onTriggered: if (root.command.length > 0) Quickshell.execDetached(root.command)
 	}
 	HoverPopup {
 		visible: area.containsMouse

@@ -2,7 +2,7 @@
 # One-time setup for voxtype dictation with Qwen3-ASR (Mandarin + English).
 # Safe to run again: every step checks its state first.
 #   1. checks the AUR package and the helper commands
-#   2. downloads the Qwen3-ASR model into voxtype's default model directory
+#   2. downloads the Qwen3-ASR models (dictation, meetings) into voxtype's default model directory
 #   3. enables and restarts the voxtype user service
 # Qwen3-ASR runs on voxtype's GGUF engine, which every binary variant has, so
 # no ONNX variant or `voxtype setup onnx` is needed.
@@ -10,8 +10,9 @@
 # modules/hyprland keybindings.lua.
 set -euo pipefail
 
-# Must match gguf.model in modules/voxtype config.toml.
-readonly MODEL="Qwen3-ASR-0.6B-Q8_0.gguf"
+# Must match gguf.model in modules/voxtype config.toml (dictation) and MODEL in
+# byte4work-meeting-start (meetings).
+readonly MODELS=("Qwen3-ASR-0.6B-Q8_0.gguf" "Qwen3-ASR-1.7B-Q8_0.gguf")
 readonly CONFIG_FILE="$HOME/.config/voxtype/config.toml"
 
 fail() {
@@ -36,19 +37,21 @@ check_commands() {
 }
 
 model_installed() {
+	local model="$1"
 	voxtype info models --json |
-		jq -e --arg model "$MODEL" \
+		jq -e --arg model "$model" \
 			'.engines.gguf.models[] | select(.name == $model and .installed)' >/dev/null
 }
 
 download_model() {
-	if model_installed; then
-		echo "model $MODEL already installed"
+	local model="$1"
+	if model_installed "$model"; then
+		echo "model $model already installed"
 		return 0
 	fi
-	echo "downloading model $MODEL"
-	voxtype setup --download --model "$MODEL" --no-post-install
-	model_installed || fail "model $MODEL still missing after download"
+	echo "downloading model $model"
+	voxtype setup --download --model "$model" --no-post-install
+	model_installed "$model" || fail "model $model still missing after download"
 }
 
 start_service() {
@@ -61,7 +64,10 @@ start_service() {
 main() {
 	check_package
 	check_commands
-	download_model
+	local model
+	for model in "${MODELS[@]}"; do
+		download_model "$model"
+	done
 	start_service
 	echo "done: tap Right Alt to start dictating, tap again to stop (reload Hyprland if the binding is new)"
 }

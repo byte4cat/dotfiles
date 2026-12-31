@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Starts recording a meeting with voxtype: byte4work-meeting-start <title>
+# When something is missing, says on stderr what and how to get it; the bar shows
+# that as a notification.
+set -euo pipefail
+
+# Also downloaded by byte4work-install-voxtype. More accurate than the 0.6B of
+# dictation, and a meeting can wait for it.
+readonly MODEL="Qwen3-ASR-1.7B-Q8_0.gguf"
+# shellcheck disable=SC2088 # shown to the user, not run
+readonly INSTALLER="~/.local/bin/install/common/byte4work-install-voxtype"
+
+fail() {
+	echo "$*" >&2
+	exit 1
+}
+
+model_installed() {
+	voxtype info models --engine gguf --json |
+		jq -e --arg model "$MODEL" \
+			'.engines.gguf.models[] | select(.name == $model and .installed)' >/dev/null
+}
+
+main() {
+	local title="${1:?title is required}"
+	command -v voxtype >/dev/null || fail "voxtype is not installed. Run: yay -S voxtype-bin, then $INSTALLER"
+	command -v jq >/dev/null || fail "jq is not installed. Run: sudo pacman -S jq"
+	model_installed || fail "The speech model $MODEL is not downloaded. Run: $INSTALLER"
+	systemctl --user --quiet is-active voxtype || fail "The voxtype service is not running. Run: $INSTALLER"
+	voxtype meeting start --model "$MODEL" --title "$title"
+}
+
+main "$@"
