@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Animate the fingerprint of the hyprlock theme arch-01 while a finger is on the
+# reader. Writes the glyph to show to a file that a label of the theme reads.
+# Only pictures: hyprlock itself verifies the finger and unlocks.
+set -euo pipefail
+
+readonly CURRENT="${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR is required}/byte4work-lock-fingerprint"
+# Glyphs of the font made by byte4work-gen-lock-fingerprint
+readonly FIRST_CODEPOINT=0xF5000 # the whole fingerprint, then the frames
+readonly LAST_FRAME=35
+# hyprlock 0.9.8 stops drawing from the result until the finger is lifted
+# (hyprwm/hyprlock#1107). The reader of the X13 answers after about 270 ms
+# (measured 2026-12-31), so be done before that.
+readonly FILL_MICROSECS=180000
+readonly STEP_SECS=0.010 # shorter than the refresh of the label
+readonly FAILED_SECS=2
+readonly NO_RESULT_SECS=1.5 # filled and still no result
+readonly FAILED_COLOR="#ff7878"
+
+player=""
+
+glyph() {
+	local code
+	printf -v code '%08x' "$((FIRST_CODEPOINT + $1))"
+	# shellcheck disable=SC2059 # the format is the escape sequence
+	printf "\\U$code"
+}
+
+clear_glyph() {
+	printf ' ' >"$CURRENT"
+}
+
+fill() {
+	local start now frame=1
+	start=${EPOCHREALTIME/[.,]/}
+	# Follow the clock instead of counting steps, so the speed stays even under load
+	while ((frame < LAST_FRAME)); do
+		glyph "$frame" >"$CURRENT"
+		sleep "$STEP_SECS"
+		now=${EPOCHREALTIME/[.,]/}
+		frame=$((1 + (now - start) * (LAST_FRAME - 1) / FILL_MICROSECS))
+	done
+	glyph "$LAST_FRAME" >"$CURRENT"
+	sleep "$NO_RESULT_SECS"
+	clear_glyph
+}
+
+fail() {
+	printf '<span foreground="%s">%s</span>' "$FAILED_COLOR" "$(glyph 0)" >"$CURRENT"
+	sleep "$FAILED_SECS"
+	clear_glyph
+}
+
+# Run one animation in the background, replacing the one that is playing.
+play() {
+	if [[ -n "$player" ]]; then
+		kill "$player" 2>/dev/null || true
+		wait "$player" 2>/dev/null || true
+	fi
+	"$1" &
+	player=$!
+}
+
+main() {
+	local line
+	command -v fprintd-verify >/dev/null && command -v gdbus >/dev/null || exit 0
+	clear_glyph
+
+	while IFS= read -r line; do
+		case "$line" in
+		*"'finger-present': <true>"*) play fill ;;
+		*VerifyStatus*verify-no-match*) play fail ;;
+		esac
+	done < <(gdbus monitor --system --dest net.reactivated.Fprint)
+}
+
+main "$@"

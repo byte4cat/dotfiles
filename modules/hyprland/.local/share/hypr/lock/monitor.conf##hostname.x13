@@ -1,0 +1,7 @@
+# Monitor for the password field and the labels of the hyprlock themes. Empty
+# shows them on every monitor; a wrong name hides the password field.
+$lockMonitor =
+# Scale of that monitor. hyprlock sizes are physical pixels, so themes multiply by it.
+$lockScale = 1
+# Show the fingerprint until a password is typed.
+$lockFingerprint = 1

@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+"""Generate the font with the animated fingerprint of the hyprlock theme arch-01.
+
+hyprlock cannot animate images, but it can refresh a label, so every frame is a
+glyph. The first glyph is the whole fingerprint; the next ones are a flood fill
+that starts at the centre and follows the ridges. byte4work-lock-fingerprint
+plays them. Needs python-fonttools.
+
+Usage: byte4work-gen-lock-fingerprint OUTPUT.ttf
+"""
+
+import math
+import sys
+from itertools import pairwise
+
+from fontTools.fontBuilder import FontBuilder
+from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.ttLib.tables._g_l_y_f import Glyph
+
+type Point = tuple[float, float]
+
+FAMILY = "byte4work Lock Fingerprint"
+FIRST_CODEPOINT = 0xF5000  # private use; byte4work-lock-fingerprint has it too
+FRAMES = 36
+SIZE = 480  # the fingerprint is drawn in a square of this size
+UNITS = 1920  # font units for that square
+CENTRE = SIZE / 2
+RADIUS_X, RADIUS_Y = 172, 212  # oval outline of the fingertip
+CORE_Y = 214  # top of the innermost ridge
+SPACING = 20.5
+STROKE = 9.5
+RIDGES = 14
+MIN_LENGTH = SPACING * 2.2  # shorter pieces look like dirt
+
+# Breaks per ridge from the inside out, as fractions of its length
+GAPS: dict[int, tuple[float, ...]] = {
+    0: (0.4,),
+    1: (0.8,),
+    2: (0.2,),
+    3: (0.62,),
+    4: (0.33, 0.88),
+    5: (0.7,),
+    6: (0.18, 0.52),
+    7: (0.8,),
+    8: (0.37,),
+    9: (0.62,),
+}
+
+
+def core_line(steps: int = 200) -> list[Point]:
+    """Return the slightly bent line every ridge loops around."""
+    return [
+        (236 + 34 * (i / steps) ** 1.7, CORE_Y + 300 * i / steps)
+        for i in range(steps + 1)
+    ]
+
+
+def ridge(core: list[Point], radius: float) -> list[Point]:
+    """Return the loop around the core at a distance: one leg, the arch, the other leg."""
+
+    def leg(side: int) -> list[Point]:
+        points = []
+        for i, (x, y) in enumerate(core):
+            before, after = core[max(0, i - 1)], core[min(len(core) - 1, i + 1)]
+            dx, dy = after[0] - before[0], after[1] - before[1]
+            length = math.hypot(dx, dy)
+            points.append(
+                (x - side * dy / length * radius, y + side * dx / length * radius)
+            )
+        return points
+
+    top_x, top_y = core[0]
+    angles = [math.pi + math.pi * k / 60 for k in range(1, 60)]
+    arch = [
+        (top_x + radius * math.cos(a), top_y + radius * math.sin(a)) for a in angles
+    ]
+    return leg(1)[::-1] + arch + leg(-1)
+
+
+def path_length(points: list[Point]) -> float:
+    return sum(math.dist(a, b) for a, b in pairwise(points))
+
+
+def split_where(points: list[Point], keep: list[bool]) -> list[list[Point]]:
+    """Split a line into the runs of points that are kept."""
+    runs: list[list[Point]] = [[]]
+    for point, kept in zip(points, keep):
+        if kept:
+            runs[-1].append(point)
+        elif runs[-1]:
+            runs.append([])
+    return [run for run in runs if len(run) > 1]
+
+
+def cut_gaps(points: list[Point], gaps: tuple[float, ...]) -> list[list[Point]]:
+    total = path_length(points)
+    walked = 0.0
+    keep = []
+    for i, point in enumerate(points):
+        walked += math.dist(points[i - 1], point) if i else 0
+        keep.append(all(abs(walked - gap * total) >= STROKE * 1.25 for gap in gaps))
+    return [run for run in split_where(points, keep) if path_length(run) > MIN_LENGTH]
+
+
+def fingerprint() -> list[list[Point]]:
+    """Return the centre lines of all ridge pieces."""
+    core = core_line()
+    lines = [core] + [ridge(core, SPACING * (k + 1)) for k in range(RIDGES)]
+    pieces = []
+    for index, line in enumerate(lines):
+        in_oval = [
+            math.hypot((x - CENTRE) / RADIUS_X, (y - CENTRE) / RADIUS_Y) <= 1
+            for x, y in line
+        ]
+        for run in split_where(line, in_oval):
+            pieces += cut_gaps(run, GAPS.get(index, ()))
+    return pieces
+
+
+def fill_distances(piece: list[Point]) -> list[float]:
+    """Return how far the fill travels to reach each point.
+
+    A piece is entered where it is closest to the centre, so the fill spreads
+    outwards but only ever runs along the ridges.
+    """
+    from_centre = [math.dist(point, (CENTRE, CENTRE)) for point in piece]
+    entry = from_centre.index(min(from_centre))
+    distances = [from_centre[entry]] * len(piece)
+    for i in range(entry + 1, len(piece)):
+        distances[i] = distances[i - 1] + math.dist(piece[i - 1], piece[i])
+    for i in range(entry - 1, -1, -1):
+        distances[i] = distances[i + 1] + math.dist(piece[i + 1], piece[i])
+    return distances
+
+
+def stroke_outline(points: list[Point]) -> list[Point]:
+    """Return the outline of a line drawn with a round pen."""
+    half = STROKE / 2
+
+    def side(line: list[Point]) -> list[Point]:
+        outline = []
+        for i, (x, y) in enumerate(line):
+            before, after = line[max(0, i - 1)], line[min(len(line) - 1, i + 1)]
+            angle = math.atan2(after[1] - before[1], after[0] - before[0])
+            normal = angle - math.pi / 2
+            outline.append((x + half * math.cos(normal), y + half * math.sin(normal)))
+        x, y = line[-1]
+        cap = [normal + math.pi * k / 8 for k in range(1, 8)]
+        return outline + [(x + half * math.cos(a), y + half * math.sin(a)) for a in cap]
+
+    return side(points) + side(points[::-1])
+
+
+def draw(pieces: list[list[Point]]) -> Glyph:
+    scale = UNITS / SIZE
+    pen = TTGlyphPen(None)
+    for piece in pieces:
+        outline = [
+            (round(x * scale), round((SIZE - y) * scale))
+            for x, y in stroke_outline(piece)
+        ]
+        pen.moveTo(outline[0])
+        for point in outline[1:]:
+            pen.lineTo(point)
+        pen.closePath()
+    return pen.glyph()
+
+
+def build_font(pieces: list[list[Point]], output: str) -> None:
+    distances = [fill_distances(piece) for piece in pieces]
+    end = max(max(piece) for piece in distances)
+    glyphs = {".notdef": draw([]), "frame00": draw(pieces)}
+    for frame in range(1, FRAMES):
+        front = end * frame / (FRAMES - 1)
+        lit = []
+        for piece, travelled in zip(pieces, distances, strict=True):
+            lit += split_where(piece, [distance <= front for distance in travelled])
+        glyphs[f"frame{frame:02}"] = draw(lit)
+
+    names = list(glyphs)
+    font = FontBuilder(UNITS, isTTF=True)
+    font.setupGlyphOrder(names)
+    font.setupCharacterMap({FIRST_CODEPOINT + i: n for i, n in enumerate(names[1:])})
+    font.setupGlyf(glyphs)
+    font.setupHorizontalMetrics(
+        {name: (UNITS, getattr(glyphs[name], "xMin", 0)) for name in names}
+    )
+    font.setupHorizontalHeader(ascent=UNITS, descent=0)
+    font.setupNameTable({"familyName": FAMILY, "styleName": "Regular"})
+    font.setupOS2(
+        sTypoAscender=UNITS, sTypoDescender=0, usWinAscent=UNITS, usWinDescent=0
+    )
+    font.setupPost()
+    font.updateHead(created=0, modified=0)  # same output on every run
+    font.font.recalcTimestamp = False
+    font.save(output)
+
+
+def main() -> None:
+    if len(sys.argv) != 2:
+        sys.exit("Usage: byte4work-gen-lock-fingerprint OUTPUT.ttf")
+    build_font(fingerprint(), sys.argv[1])
+
+
+if __name__ == "__main__":
+    main()

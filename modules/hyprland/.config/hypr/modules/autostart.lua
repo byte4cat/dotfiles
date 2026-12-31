@@ -47,6 +47,9 @@ hl.on("hyprland.start", function()
 	-- Laptop battery warnings and power profile; exits on machines without a battery.
 	exec(os.getenv("HOME") .. "/.local/bin/common/byte4work-battery-watch")
 
+	-- Fingerprint animation of hyprlock; exits on machines without fprintd.
+	exec("byte4work-lock-fingerprint")
+
 	-- 剪貼簿管理
 	exec("wl-paste --type text --watch cliphist store")
 
