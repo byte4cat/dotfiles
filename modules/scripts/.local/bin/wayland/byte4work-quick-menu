@@ -607,6 +607,10 @@ action_restart_network_manager() {
 	"$SCRIPTS_COMMON_DIR/byte4work-restart-network-manager" && notify "NetworkManager Restarted"
 }
 
+action_wifi_band() {
+	"$SCRIPTS_COMMON_DIR/byte4work-wifi-band" toggle
+}
+
 action_restart_wifi() {
 	"$SCRIPTS_COMMON_DIR/byte4work-restart-wifi" && notify "Wifi Restarted"
 }
@@ -668,6 +672,7 @@ ENTRIES=(
 	"Restart Launcher|action_restart_launcher"
 	"Restart Input Method|action_restart_input_method"
 	"Kill Window…|action_kill_window"
+	"Wi-Fi Band (5 GHz only / auto)|action_wifi_band"
 )
 
 # Entries kept outside this repo, one "Label|command [args…]" per line; lines
@@ -696,6 +701,7 @@ entry_available() {
 	action_login_screen) [[ -d /usr/share/sddm/themes/sddm-astronaut-theme ]] ;;
 	action_charge_limit | action_displays) laptop_battery >/dev/null ;;
 	action_docker_context) "$SCRIPTS_COMMON_DIR/byte4work-docker-context" available ;;
+	action_wifi_band) "$SCRIPTS_COMMON_DIR/byte4work-wifi-band" available ;;
 	*) return 0 ;;
 	esac
 }

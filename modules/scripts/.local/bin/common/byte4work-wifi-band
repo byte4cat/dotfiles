@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# Keep the current Wi-Fi on 5 GHz, or let it choose between 2.4 and 5 GHz:
+#   byte4work-wifi-band available   succeeds when there is something to choose
+#   byte4work-wifi-band toggle      switches and reconnects
+# NetworkManager stores this per network, so other networks are not affected.
+set -euo pipefail
+
+readonly BAND_PROPERTY="802-11-wireless.band"
+readonly BAND_5GHZ="a" # as NetworkManager calls it, empty is any
+readonly CONNECT_TIMEOUT_SECS=25
+
+# shellcheck source=../../lib/byte4work/log.sh
+source "$HOME/.local/lib/byte4work/log.sh"
+
+# nmcli translates some of its output
+export LC_ALL=C
+
+notify() {
+	notify-send --app-name=Wi-Fi --icon=network-wireless "$@"
+}
+
+fail() {
+	log_error "$1"
+	notify --urgency=critical "Wi-Fi Band" "$1"
+	exit 1
+}
+
+# current_wifi: print the UUID of the Wi-Fi connection in use
+current_wifi() {
+	nmcli -t -f TYPE,UUID connection show --active |
+		awk -F: '$1 == "802-11-wireless" && !found { print $2; found = 1 }'
+}
+
+# setting <uuid> <property>
+setting() {
+	nmcli --escape no -g "$2" connection show "$1"
+}
+
+# has_both_bands <ssid>: return 0 when the last scan saw it on 2.4 and 5 GHz
+has_both_bands() {
+	nmcli -t --escape no -f FREQ,SSID device wifi list --rescan no |
+		SSID="$1" awk '
+			{ frequency = $1 + 0; name = substr($0, index($0, ":") + 1) }
+			name == ENVIRON["SSID"] && frequency < 3000 { low = 1 }
+			name == ENVIRON["SSID"] && frequency > 4900 && frequency < 5925 { high = 1 }
+			END { exit !(low && high) }'
+}
+
+is_available() {
+	local uuid
+	uuid="$(current_wifi)"
+	[[ -n "$uuid" ]] || return 1
+	# One that is limited already must be able to go back
+	[[ -n "$(setting "$uuid" "$BAND_PROPERTY")" ]] || has_both_bands "$(setting "$uuid" 802-11-wireless.ssid)"
+}
+
+connect() {
+	nmcli --wait "$CONNECT_TIMEOUT_SECS" connection up "$1" >/dev/null
+}
+
+toggle() {
+	local uuid name before after="$BAND_5GHZ"
+	uuid="$(current_wifi)"
+	[[ -n "$uuid" ]] || fail "Not connected to Wi-Fi"
+	name="$(setting "$uuid" connection.id)"
+	before="$(setting "$uuid" "$BAND_PROPERTY")"
+	[[ -z "$before" ]] || after=""
+
+	log_info "setting the band of $name to '${after:-any}'"
+	nmcli connection modify "$uuid" "$BAND_PROPERTY" "$after" || fail "Not allowed to change $name"
+	if ! connect "$uuid"; then
+		nmcli connection modify "$uuid" "$BAND_PROPERTY" "$before"
+		connect "$uuid" || fail "Could not reconnect to $name"
+		fail "No connection to $name that way, so nothing was changed"
+	fi
+
+	if [[ -n "$after" ]]; then
+		notify "Wi-Fi: 5 GHz only" "$name"
+	else
+		notify "Wi-Fi: Auto" "$name chooses between 2.4 and 5 GHz"
+	fi
+}
+
+main() {
+	case "${1:-}" in
+	available) is_available ;;
+	toggle) toggle ;;
+	*)
+		echo "usage: byte4work-wifi-band available|toggle" >&2
+		return 1
+		;;
+	esac
+}
+
+main "$@"
