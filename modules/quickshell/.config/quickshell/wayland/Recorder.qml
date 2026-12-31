@@ -4,11 +4,13 @@ import Quickshell.Services.Pipewire
 import QtQuick
 
 // Records meetings with voxtype, which also writes the transcript. Nothing is
-// recorded by itself: a call only offers it.
+// recorded by itself: a call only offers it, once, with a notification.
 Scope {
 	id: root
 
 	readonly property int graceSeconds: 120 // a dropped call that comes back stays one recording
+	readonly property int offerSeconds: 5 // a short use of the microphone is no call
+	readonly property int offerShownMs: 15000
 	readonly property int pollMs: 2000
 	readonly property int startSeconds: 20 // to load the model from disk
 	readonly property string inPerson: "In-person meeting"
@@ -19,6 +21,7 @@ Scope {
 	property string title: ""
 	property int seconds: 0 // recorded, without pauses
 	property bool ofCall: false // a recording that ends with its call
+	property bool offered: false // this call was offered or recorded already
 	property bool started: false // from here, so its title and time are known
 
 	// A program that takes the microphone and plays sound is in a call. Dictation
@@ -65,6 +68,7 @@ Scope {
 
 	onCallChanged: followCall()
 	onRecordingChanged: {
+		if (call !== null) offered = true
 		if (!recording) {
 			ofCall = false
 			started = false
@@ -72,6 +76,12 @@ Scope {
 		else latestProcess.running = true
 	}
 
+	function offer(): void {
+		offered = true
+		const escaped = callTitle.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+		offerProcess.command = ["notify-send", "--app-name=Meeting recorder", "--icon=audio-input-microphone", "--transient", "--expire-time=" + offerShownMs, "--action=default=Record", "--", "Click to record", escaped]
+		offerProcess.running = true
+	}
 	function fail(reason: string): void {
 		const summary = started && !recording ? "Not recording" : "Recorder failed"
 		started = started && recording
@@ -101,6 +111,21 @@ Scope {
 		id: latestProcess
 		command: ["voxtype", "meeting", "list", "--json"]
 		stdout: StdioCollector { onStreamFinished: if (text !== "") root.resumeFrom(JSON.parse(text)[0]) }
+	}
+	Process {
+		id: offerProcess
+		// The action that was clicked, nothing when it went away by itself
+		stdout: StdioCollector { onStreamFinished: if (text.trim() === "default" && root.call !== null) root.start() }
+	}
+	Timer {
+		interval: root.offerSeconds * 1000
+		running: root.call !== null && !root.recording && !root.started && !root.offered
+		onTriggered: root.offer()
+	}
+	Timer {
+		interval: root.graceSeconds * 1000
+		running: root.offered && root.call === null
+		onTriggered: root.offered = false
 	}
 	Timer {
 		interval: root.pollMs
