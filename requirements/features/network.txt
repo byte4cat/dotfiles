@@ -4,3 +4,4 @@
 networkmanager
 network-manager-applet
 networkmanager-fortisslvpn
+wireless-regdb # which 5 GHz channels a country allows; without it 5 GHz networks are easily missed

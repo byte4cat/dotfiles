@@ -201,6 +201,22 @@ warn_other_network_managers() {
 	done
 }
 
+# setup_wifi_country: tell the kernel the country, taken from the time zone, so
+# that it may look for 5 GHz networks. wireless-regdb applies it at boot. A
+# country that is set already stays.
+setup_wifi_country() {
+	local file=/etc/conf.d/wireless-regdom zone country
+	! grep -qs '^WIRELESS_REGDOM=' "$file" || return 0
+	zone=$(timedatectl show --property=Timezone --value)
+	country=$(awk -v zone="$zone" '$3 == zone { print $1 }' /usr/share/zoneinfo/zone.tab)
+	if [[ -z "$country" ]]; then
+		warn "No country for the time zone $zone; set WIRELESS_REGDOM in $file for reliable 5 GHz Wi-Fi."
+		return 0
+	fi
+	info "Setting the Wi-Fi country to $country (after a reboot)"
+	echo "WIRELESS_REGDOM=\"$country\"" | sudo tee -a "$file" >/dev/null
+}
+
 # feature_service <feature>: the systemd service a feature turns on
 feature_service() {
 	case "$1" in
@@ -218,6 +234,7 @@ setup_features() {
 		case "$feature" in
 		docker) setup_docker ;;
 		network)
+			setup_wifi_country
 			warn_other_network_managers
 			# Two managers fight over the Wi-Fi card, and NetworkManager does not
 			# know the password yet: starting it now could cut the connection this
