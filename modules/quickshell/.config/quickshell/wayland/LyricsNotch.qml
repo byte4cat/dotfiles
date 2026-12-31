@@ -141,8 +141,8 @@ Item {
 		}
 		readonly property real closedY: (root.barHeight - height) / 2 - 1 // on the baseline of the bar
 		y: closedY + (root.barHeight - closedY) * root.linesOpened + root.previousDrop
-		// Without words to show the closed notch has the song; open, it is above
-		readonly property bool showsSong: !root.synced || (!root.showLines && ["", "♪"].includes(root.lyrics.lineAt(root.lyrics.current)))
+		// Paused or without words the closed notch has the song; open, it is above
+		readonly property bool showsSong: !root.synced || (!root.showLines && (!root.lyrics.playing || ["", "♪"].includes(root.lyrics.lineAt(root.lyrics.current))))
 		text: root.off ? "♪"
 			: showsSong ? (root.hasCover ? "" : "󰝚  ") + root.lyrics.title + " · " + root.lyrics.artist
 			: root.lyrics.current < 0 ? "♪" : root.lyrics.lineAt(root.lyrics.current)
