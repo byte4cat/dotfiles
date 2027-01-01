@@ -1,15 +1,26 @@
 import QtQuick
 
-// Only there while a program uses the microphone; hovering tells which.
-BarLabel {
+// Only there while a program uses the microphone. Filled, unlike everything
+// else in the bar, so that it is noticed; hovering tells which program it is.
+Rectangle {
 	id: root
 
+	required property var theme
 	required property var programs
 
 	visible: programs.length > 0
-	text: "󰍬"
+	implicitWidth: microphone.width + 16
+	implicitHeight: 20
+	radius: height / 2
 	color: theme.colAccent
-	font { bold: false; pixelSize: theme.iconSize }
+
+	BarLabel {
+		id: microphone
+		theme: root.theme
+		text: "󰍬"
+		color: root.theme.colBg
+		anchors.centerIn: parent
+	}
 
 	HoverHandler { id: hover }
 	HoverPopup {
