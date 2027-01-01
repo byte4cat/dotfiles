@@ -18,7 +18,7 @@ Item {
 		Text {
 			text: root.notifications.quiet ? "󰂛" : "󰂚"
 			color: area.containsMouse || root.count > 0 ? root.theme.colAccent : root.theme.colMuted
-			font { family: root.theme.fontFamily; pixelSize: root.theme.fontSize + 2 }
+			font { family: root.theme.fontFamily; pixelSize: root.theme.iconSize }
 			anchors.verticalCenter: parent.verticalCenter
 		}
 		BarLabel {

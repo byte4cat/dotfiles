@@ -21,7 +21,7 @@ Item {
 		theme: root.theme
 		text: root.value
 		color: root.theme.colAccent
-		font.pixelSize: 24
+		font.pixelSize: root.theme.numberSize
 		anchors.right: parent.right
 	}
 }

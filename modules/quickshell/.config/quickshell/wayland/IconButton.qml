@@ -19,7 +19,7 @@ Rectangle {
 	Text {
 		text: root.icon
 		color: area.containsMouse ? root.theme.colAccent : root.theme.colMuted
-		font { family: root.theme.fontFamily; pixelSize: 17 }
+		font { family: root.theme.fontFamily; pixelSize: root.theme.buttonIconSize }
 		anchors.centerIn: parent
 	}
 	MouseArea {
@@ -41,6 +41,6 @@ Rectangle {
 		visible: area.containsMouse
 		theme: root.theme
 		target: root
-		BarLabel { theme: root.theme; text: root.hint; font { bold: false; pixelSize: 12 } }
+		BarLabel { theme: root.theme; text: root.hint; font { bold: false; pixelSize: root.theme.captionSize } }
 	}
 }

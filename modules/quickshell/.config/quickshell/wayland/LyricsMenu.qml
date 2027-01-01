@@ -19,7 +19,7 @@ HoverPopup {
 
 		width: 150
 		height: 26
-		radius: 5
+		radius: root.theme.radiusSmall
 		color: hover.hovered ? Qt.alpha(root.theme.colAccent, 0.18) : "transparent"
 
 		BarLabel {

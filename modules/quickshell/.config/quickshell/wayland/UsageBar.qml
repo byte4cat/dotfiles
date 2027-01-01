@@ -9,7 +9,7 @@ Rectangle {
 
 	width: parent.width
 	height: 8
-	radius: 4
+	radius: theme.radiusSmall
 	color: theme.colDim
 	clip: true
 

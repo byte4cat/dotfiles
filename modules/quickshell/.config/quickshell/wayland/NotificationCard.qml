@@ -27,7 +27,7 @@ Rectangle {
 	readonly property var buttons: notification?.actions.filter(action => action.identifier !== "default" && action.text !== "") ?? []
 
 	implicitHeight: content.height + 22
-	radius: 10
+	radius: theme.radiusPopup
 	color: Qt.alpha(hovered ? Qt.tint(theme.colBg, Qt.alpha(theme.colFg, 0.05)) : theme.colBg, backgroundOpacity)
 	border { width: 1; color: critical ? theme.colCritical : theme.colDim }
 
@@ -49,7 +49,7 @@ Rectangle {
 		y: 12
 		width: visible ? 36 : 0
 		height: 36
-		radius: 6
+		radius: root.theme.radiusButton
 		color: "transparent"
 		Image {
 			anchors.fill: parent
@@ -72,7 +72,7 @@ Rectangle {
 				theme: root.theme
 				textFormat: Text.PlainText
 				text: root.notification?.summary ?? ""
-				font.pixelSize: 14
+				font.pixelSize: root.theme.fontSize
 				color: root.critical ? root.theme.colCritical : root.theme.colFg
 				elide: Text.ElideRight
 				anchors { left: parent.left; right: side.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
@@ -84,7 +84,7 @@ Rectangle {
 				readonly property string app: root.showApp ? (root.notification?.appName ?? "") + " · " : ""
 				text: root.hovered ? "󰅖" : app + (root.notification ? root.notifications.age(root.notification, root.now) : "")
 				color: close.containsMouse ? root.theme.colCritical : root.theme.colMuted
-				font { bold: false; pixelSize: root.hovered ? 16 : 12 }
+				font { bold: false; pixelSize: root.hovered ? root.theme.iconSize : root.theme.captionSize }
 				elide: Text.ElideRight
 				width: Math.min(implicitWidth, 130)
 				anchors { right: parent.right; verticalCenter: parent.verticalCenter }
@@ -105,7 +105,7 @@ Rectangle {
 			textFormat: Text.StyledText
 			linkColor: root.theme.colAccent
 			onLinkActivated: link => Qt.openUrlExternally(link)
-			font { bold: false; pixelSize: 13 }
+			font { bold: false; pixelSize: root.theme.smallSize }
 			opacity: 0.8
 			width: parent.width
 			wrapMode: Text.Wrap
@@ -123,14 +123,14 @@ Rectangle {
 					required property NotificationAction modelData
 					width: Math.min(label.implicitWidth + 24, 150)
 					height: 26
-					radius: 6
+					radius: root.theme.radiusButton
 					color: Qt.alpha(root.theme.colAccent, area.containsMouse ? 0.32 : 0.16)
 					BarLabel {
 						id: label
 						theme: root.theme
 						textFormat: Text.PlainText
 						text: button.modelData.text
-						font.pixelSize: 12
+						font.pixelSize: root.theme.captionSize
 						width: Math.min(implicitWidth, button.width - 12)
 						elide: Text.ElideRight
 						anchors.centerIn: parent

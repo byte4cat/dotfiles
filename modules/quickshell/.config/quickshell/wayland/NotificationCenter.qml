@@ -35,7 +35,7 @@ PanelWindow {
 		anchors { top: parent.top; bottom: parent.bottom; topMargin: 8; bottomMargin: 8 }
 		x: parent.width - (width + 8) * root.opened
 		opacity: root.opened
-		radius: 12
+		radius: root.theme.radiusPanel
 		color: root.theme.colBg
 		border { width: 1; color: root.theme.colDim }
 
@@ -49,7 +49,7 @@ PanelWindow {
 			BarLabel {
 				theme: root.theme
 				text: "Notifications"
-				font.pixelSize: 17
+				font.pixelSize: root.theme.titleSize
 				anchors.verticalCenter: parent.verticalCenter
 			}
 			Row {
@@ -100,7 +100,7 @@ PanelWindow {
 				BarLabel {
 					theme: root.theme
 					text: "Do not disturb"
-					font { bold: false; pixelSize: 13 }
+					font { bold: false; pixelSize: root.theme.smallSize }
 					anchors.verticalCenter: parent.verticalCenter
 				}
 			}
@@ -108,7 +108,7 @@ PanelWindow {
 				visible: root.notifications.all.length > 0
 				theme: root.theme
 				text: "Clear all"
-				font.pixelSize: 13
+				font.pixelSize: root.theme.smallSize
 				color: clear.containsMouse ? root.theme.colAccent : root.theme.colMuted
 				anchors { right: parent.right; verticalCenter: parent.verticalCenter }
 				MouseArea {

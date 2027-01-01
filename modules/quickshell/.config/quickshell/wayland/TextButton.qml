@@ -10,13 +10,13 @@ Rectangle {
 
 	width: 116
 	height: 30
-	radius: 6
+	radius: theme.radiusButton
 	color: Qt.alpha(tint, area.containsMouse ? 0.32 : 0.16)
 
 	BarLabel {
 		theme: root.theme
 		text: root.text
-		font.pixelSize: 13
+		font.pixelSize: root.theme.smallSize
 		anchors.centerIn: parent
 	}
 	MouseArea {

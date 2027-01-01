@@ -27,7 +27,7 @@ Item {
 	readonly property int linesDrop: 2 * rowHeight + 5
 	readonly property int playerDrop: 50
 	readonly property int maxDrop: linesDrop + rowHeight + playerDrop
-	readonly property int corner: 14
+	readonly property int corner: theme.radiusNotch
 	readonly property int coverSize: 22
 	readonly property int coverGap: 8
 	readonly property bool hasCover: !off && image.status === Image.Ready
@@ -119,7 +119,7 @@ Item {
 		y: (root.barHeight - height) / 2
 		width: root.coverSize
 		height: root.coverSize
-		radius: 4
+		radius: root.theme.radiusSmall
 		color: "transparent"
 		Image {
 			id: image
@@ -139,13 +139,13 @@ Item {
 		width: Math.min(root.lineWidth, root.barWidth - 2 * root.songOffset)
 		text: root.lyrics.title + " · " + root.lyrics.artist
 		color: root.theme.colFg
-		font.pixelSize: 13
+		font.pixelSize: root.theme.smallSize
 		opacity: root.linesOpened
 	}
 	Line {
 		y: root.barHeight
 		text: root.lyrics.lineAt(root.lyrics.current - 1)
-		font { bold: false; pixelSize: 13 }
+		font { bold: false; pixelSize: root.theme.smallSize }
 		opacity: 0.7 * root.linesOpened * root.playerOpened
 	}
 	Line {
@@ -177,7 +177,7 @@ Item {
 	Line {
 		y: root.barHeight + root.rowHeight + root.previousDrop
 		text: root.lyrics.lineAt(root.lyrics.current + 1)
-		font { bold: false; pixelSize: 13 }
+		font { bold: false; pixelSize: root.theme.smallSize }
 		opacity: 0.7 * root.linesOpened
 	}
 

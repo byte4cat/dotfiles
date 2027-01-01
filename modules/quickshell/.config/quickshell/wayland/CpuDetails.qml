@@ -27,12 +27,12 @@ Column {
 				readonly property int percent: root.stats.threadPercents[index] ?? 0
 				width: (threads.width - (threads.count - 1) * threads.spacing) / threads.count
 				height: threads.height
-				radius: 2
+				radius: root.theme.radiusSmall / 2
 				color: Qt.alpha(root.theme.colDim, 0.5)
 				Rectangle {
 					width: parent.width
 					height: parent.height * track.percent / 100
-					radius: 2
+					radius: root.theme.radiusSmall / 2
 					color: track.percent >= 90 ? root.theme.colCritical : root.theme.colAccent
 					anchors.bottom: parent.bottom
 				}

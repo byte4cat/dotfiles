@@ -31,7 +31,7 @@ Column {
 			textFormat: Text.PlainText
 			text: root.name
 			color: root.theme.colMuted
-			font.pixelSize: 13
+			font.pixelSize: root.theme.smallSize
 			width: Math.min(implicitWidth, 200)
 			elide: Text.ElideRight
 			anchors.verticalCenter: parent.verticalCenter
@@ -48,7 +48,7 @@ Column {
 				theme: root.theme
 				text: root.own.length
 				color: root.theme.colAccent
-				font.pixelSize: 12
+				font.pixelSize: root.theme.captionSize
 				anchors.centerIn: parent
 			}
 		}
@@ -60,7 +60,7 @@ Column {
 				theme: root.theme
 				text: root.expanded ? "Show less" : "Show all"
 				color: more.containsMouse ? root.theme.colAccent : root.theme.colMuted
-				font { bold: false; pixelSize: 12 }
+				font { bold: false; pixelSize: root.theme.captionSize }
 				MouseArea {
 					id: more
 					anchors { fill: parent; margins: -5 }
@@ -72,7 +72,7 @@ Column {
 				theme: root.theme
 				text: "Clear"
 				color: clear.containsMouse ? root.theme.colAccent : root.theme.colMuted
-				font { bold: false; pixelSize: 12 }
+				font { bold: false; pixelSize: root.theme.captionSize }
 				MouseArea {
 					id: clear
 					anchors { fill: parent; margins: -5 }

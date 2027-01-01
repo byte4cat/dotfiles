@@ -22,7 +22,7 @@ Item {
 			visible: !root.recorder.recording || (root.recorder.paused && !root.recorder.waiting)
 			text: root.recorder.paused ? "󰏤" : "󰻂"
 			color: area.containsMouse || (!root.recorder.recording && root.recorder.call !== null) ? root.theme.colAccent : root.theme.colMuted
-			font { family: root.theme.fontFamily; pixelSize: root.theme.fontSize + 2 }
+			font { family: root.theme.fontFamily; pixelSize: root.theme.iconSize }
 			anchors.verticalCenter: parent.verticalCenter
 		}
 		Rectangle {
@@ -77,7 +77,7 @@ Item {
 		visible: area.containsMouse && !panel.visible && !root.recorder.recording
 		theme: root.theme
 		target: root
-		BarLabel { theme: root.theme; text: "Meetings"; font { bold: false; pixelSize: 12 } }
+		BarLabel { theme: root.theme; text: "Meetings"; font { bold: false; pixelSize: root.theme.captionSize } }
 	}
 	Connections {
 		target: root.recorder

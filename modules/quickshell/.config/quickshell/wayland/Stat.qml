@@ -21,7 +21,7 @@ Row {
 	Text {
 		text: root.icon
 		color: root.percent >= root.warnPercent ? root.valueColor : root.theme.colMuted
-		font { family: root.theme.fontFamily; pixelSize: root.theme.fontSize + 2 }
+		font { family: root.theme.fontFamily; pixelSize: root.theme.iconSize }
 		anchors.verticalCenter: parent.verticalCenter
 	}
 	Text {

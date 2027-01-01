@@ -18,7 +18,7 @@ Item {
 		theme: root.theme
 		textFormat: Text.PlainText
 		color: root.theme.colMuted
-		font { bold: false; pixelSize: 12 }
+		font { bold: false; pixelSize: root.theme.captionSize }
 	}
 	component Control: BarLabel {
 		id: control
@@ -28,7 +28,7 @@ Item {
 		height: 30
 		horizontalAlignment: Text.AlignHCenter
 		verticalAlignment: Text.AlignVCenter
-		font.pixelSize: 20
+		font.pixelSize: root.theme.playerIconSize
 		color: !enabled ? root.theme.colDim : area.containsMouse ? root.theme.colAccent : root.theme.colFg
 		MouseArea {
 			id: area

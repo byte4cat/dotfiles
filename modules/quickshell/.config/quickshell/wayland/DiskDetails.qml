@@ -17,8 +17,8 @@ Column {
 	}
 	Column {
 		width: parent.width
-		PopupRow { theme: root.theme; label: "used"; value: root.theme.gib(root.disk.used) }
-		PopupRow { theme: root.theme; label: "available"; value: root.theme.gib(root.disk.available) }
-		PopupRow { theme: root.theme; label: "total"; value: root.theme.gib(root.disk.total) }
+		PopupRow { theme: root.theme; label: "used"; value: root.stats.gib(root.disk.used) }
+		PopupRow { theme: root.theme; label: "available"; value: root.stats.gib(root.disk.available) }
+		PopupRow { theme: root.theme; label: "total"; value: root.stats.gib(root.disk.total) }
 	}
 }

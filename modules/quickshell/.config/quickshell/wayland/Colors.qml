@@ -8,6 +8,9 @@ Singleton {
 	property alias md3: jsonAdapter.md3
 	property alias base16: jsonAdapter.base16
 	property alias palette: jsonAdapter.palette
+	// Not made from a wallpaper; only a theme with its own colours has them
+	property alias warning: jsonAdapter.warning
+	property alias critical: jsonAdapter.critical
 
 	FileView {
 		path: Quickshell.env("HOME") + "/.config/quickshell/generated/color.json"
@@ -20,6 +23,8 @@ Singleton {
 			readonly property Md3 md3: Md3 {}
 			readonly property Base16 base16: Base16 {}
 			readonly property Palette palette: Palette {}
+			property string warning: "transparent"
+			property string critical: "transparent"
 		}
 	}
 

@@ -24,12 +24,12 @@ Column {
 	}
 	Column {
 		width: parent.width
-		PopupRow { theme: root.theme; dot: root.theme.colAccent; label: "used"; value: root.theme.gib(root.memory.used) }
-		PopupRow { theme: root.theme; dot: root.cacheColor; label: "buff/cache"; value: root.theme.gib(root.memory.cache) }
-		PopupRow { theme: root.theme; dot: root.theme.colDim; label: "free"; value: root.theme.gib(root.memory.free) }
-		PopupRow { theme: root.theme; label: "available"; value: root.theme.gib(root.memory.available) }
-		PopupRow { theme: root.theme; label: "shared"; value: root.theme.gib(root.memory.shared) }
-		PopupRow { theme: root.theme; label: "total"; value: root.theme.gib(root.memory.total) }
+		PopupRow { theme: root.theme; dot: root.theme.colAccent; label: "used"; value: root.stats.gib(root.memory.used) }
+		PopupRow { theme: root.theme; dot: root.cacheColor; label: "buff/cache"; value: root.stats.gib(root.memory.cache) }
+		PopupRow { theme: root.theme; dot: root.theme.colDim; label: "free"; value: root.stats.gib(root.memory.free) }
+		PopupRow { theme: root.theme; label: "available"; value: root.stats.gib(root.memory.available) }
+		PopupRow { theme: root.theme; label: "shared"; value: root.stats.gib(root.memory.shared) }
+		PopupRow { theme: root.theme; label: "total"; value: root.stats.gib(root.memory.total) }
 	}
 
 	PopupRow {
@@ -45,14 +45,14 @@ Column {
 	Column {
 		visible: root.swap.total > 0
 		width: parent.width
-		PopupRow { theme: root.theme; label: "used"; value: root.theme.gib(root.swap.used) }
-		PopupRow { theme: root.theme; label: "free"; value: root.theme.gib(root.swap.free) }
+		PopupRow { theme: root.theme; label: "used"; value: root.stats.gib(root.swap.used) }
+		PopupRow { theme: root.theme; label: "free"; value: root.stats.gib(root.swap.free) }
 	}
 
 	ProcessList {
 		theme: root.theme
 		title: "Largest"
 		programs: root.stats.largest
-		format: root.theme.gib
+		format: root.stats.gib
 	}
 }

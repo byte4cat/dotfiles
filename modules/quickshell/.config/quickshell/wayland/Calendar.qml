@@ -38,7 +38,7 @@ HoverPopup {
 			height: month.cell
 			horizontalAlignment: Text.AlignHCenter
 			verticalAlignment: Text.AlignVCenter
-			font.pixelSize: 18
+			font.pixelSize: root.theme.arrowSize
 			color: area.containsMouse ? root.theme.colAccent : root.theme.colMuted
 			MouseArea {
 				id: area
@@ -89,7 +89,7 @@ HoverPopup {
 						theme: root.theme
 						text: month.english.dayName(index, Locale.ShortFormat).slice(0, 2)
 						color: root.theme.colMuted
-						font { bold: false; pixelSize: 12 }
+						font { bold: false; pixelSize: root.theme.captionSize }
 						width: month.cell
 						height: 24
 						horizontalAlignment: Text.AlignHCenter

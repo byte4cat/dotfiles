@@ -25,7 +25,7 @@ Item {
 		theme: root.theme
 		text: root.label
 		color: root.theme.colMuted
-		font { bold: false; pixelSize: 13 }
+		font { bold: false; pixelSize: root.theme.smallSize }
 		elide: Text.ElideRight
 		anchors { left: parent.left; leftMargin: marker.visible ? 16 : 0; right: number.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
 	}
@@ -33,7 +33,7 @@ Item {
 		id: number
 		theme: root.theme
 		text: root.value
-		font { bold: false; pixelSize: 13 }
+		font { bold: false; pixelSize: root.theme.smallSize }
 		anchors { right: parent.right; verticalCenter: parent.verticalCenter }
 	}
 }

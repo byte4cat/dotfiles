@@ -18,7 +18,7 @@ Column {
 	BarLabel {
 		theme: root.theme
 		text: root.title
-		font.pixelSize: 13
+		font.pixelSize: root.theme.smallSize
 		bottomPadding: 4
 	}
 	Column {
@@ -34,7 +34,7 @@ Column {
 				Rectangle {
 					width: parent.width * entry.modelData.value / root.programs[0].value
 					height: 18
-					radius: 4
+					radius: root.theme.radiusSmall
 					color: Qt.alpha(root.theme.colAccent, 0.18)
 					anchors.verticalCenter: parent.verticalCenter
 				}

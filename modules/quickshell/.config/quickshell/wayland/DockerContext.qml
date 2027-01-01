@@ -17,7 +17,7 @@ Row {
 	Text {
 		text: "󰡨"
 		color: root.remote ? root.theme.colAccent : root.theme.colMuted
-		font { family: root.theme.fontFamily; pixelSize: root.theme.fontSize + 2 }
+		font { family: root.theme.fontFamily; pixelSize: root.theme.iconSize }
 		anchors.verticalCenter: parent.verticalCenter
 	}
 	BarLabel {
@@ -49,7 +49,7 @@ Row {
 		BarLabel {
 			theme: root.theme
 			text: root.remote ? "Docker runs on the 9950X" : "Docker runs on this machine"
-			font { bold: false; pixelSize: 12 }
+			font { bold: false; pixelSize: root.theme.captionSize }
 		}
 	}
 }

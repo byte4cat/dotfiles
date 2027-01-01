@@ -11,33 +11,6 @@ import "."
 ShellRoot {
 	id: root
 
-	// --- 預設 Tokyo Night 色彩 ---
-	readonly property color defBg: "#1a1b26"
-	readonly property color defFg: "#a9b1d6"
-	readonly property color defMuted: "#444b6a"
-	readonly property color defCyan: "#0db9d7"
-	readonly property color defYellow: "#e0af68"
-
-	// --- 安全獲取函數 ---
-	function getColor(val, fallback) {
-		return (val !== undefined && val !== "transparent" && val !== "") ? val : fallback
-	}
-
-	// 使用 Qt.binding 來確保顏色在 Colors Singleton 載入後能動態更新
-	property color colBg: getColor(Colors?.md3?.background, defBg)
-	property color colFg: getColor(Colors?.md3?.on_background, defFg)
-	property color colMuted: getColor(Colors?.md3?.outline, defMuted)
-	property color colCyan: getColor(Colors?.md3?.primary, defCyan)
-	property color colAccent: colCyan
-	property color colDim: getColor(Colors?.md3?.outline_variant, "#4a4e63")
-	// Fixed: the generated palettes have no yellow and only a pale red
-	readonly property color colWarning: defYellow
-	readonly property color colCritical: "#ff5c6c"
-
-	// Font
-	property string fontFamily: "JetBrainsMono Nerd Font"
-	property int fontSize: 14
-
 	// The parts that differ between the desktops
 	readonly property var desktop: desktopLoader.item
 	LazyLoader {
@@ -47,10 +20,7 @@ ShellRoot {
 		source: Quickshell.env("SWAYSOCK") ? "SwayDesktop.qml" : "HyprlandDesktop.qml"
 	}
 
-	function gib(kib: real): string {
-		return (kib / 1048576).toFixed(1) + " GiB"
-	}
-
+	Theme { id: barTheme }
 	SystemStats { id: systemStats }
 	LyricsSettings { id: lyricsSettings }
 	Lyrics { id: songLyrics; enabled: lyricsSettings.mode !== "off" }
@@ -92,13 +62,13 @@ ShellRoot {
 				id: background
 				width: parent.width
 				height: panel.barHeight
-				color: root.colBg
+				color: barTheme.colBg
 			}
 			LyricsNotch {
 				id: notch
 				leftRoom: parent.width / 2 - leftSide.x - leftSide.width
 				rightRoom: rightSide.x - parent.width / 2
-				theme: root
+				theme: barTheme
 				desktop: root.desktop
 				lyrics: songLyrics
 				screen: panel.screen
@@ -108,8 +78,8 @@ ShellRoot {
 			}
 
 
-			NotificationToasts { screen: panel.screen; theme: root; notifications: notificationService; now: notificationService.now }
-			NotificationCenter { screen: panel.screen; theme: root; recorder: meetingRecorder; notifications: notificationService; now: notificationService.now }
+			NotificationToasts { screen: panel.screen; theme: barTheme; notifications: notificationService; now: notificationService.now }
+			NotificationCenter { screen: panel.screen; theme: barTheme; recorder: meetingRecorder; notifications: notificationService; now: notificationService.now }
 
 			// Left: workspaces and the state of the focused window
 			RowLayout {
@@ -121,28 +91,28 @@ ShellRoot {
 				Text {
 					id: logo
 					text: ""
-					color: root.colAccent
-					font { family: root.fontFamily; pixelSize: 16 }
+					color: barTheme.colAccent
+					font { family: barTheme.fontFamily; pixelSize: barTheme.iconSize }
 
 					HoverHandler { id: logoHover }
 					HoverPopup {
 						visible: logoHover.hovered
-						theme: root
+						theme: barTheme
 						target: logo
-						BarLabel { theme: root; text: "Kernel " + systemStats.kernel }
+						BarLabel { theme: barTheme; text: "Kernel " + systemStats.kernel }
 					}
 				}
 				Workspaces {
-					theme: root
+					theme: barTheme
 					desktop: root.desktop
 					Layout.fillHeight: true
 				}
-				BarSeparator { theme: root; visible: root.desktop.windowState !== "" }
+				BarSeparator { theme: barTheme; visible: root.desktop.windowState !== "" }
 				BarLabel {
-					theme: root
+					theme: barTheme
 					visible: root.desktop.windowState !== ""
 					text: root.desktop.windowState
-					color: root.desktop.windowState === "Tiled" ? root.colMuted : root.colAccent
+					color: root.desktop.windowState === "Tiled" ? barTheme.colMuted : barTheme.colAccent
 					bottomPadding: 2 // on the same baseline as the numbers
 				}
 			}
@@ -154,72 +124,63 @@ ShellRoot {
 				anchors { right: parent.right; rightMargin: 14 }
 				spacing: 14
 
-				Tray { theme: root }
-				BarSeparator { theme: root; visible: SystemTray.items.values.length > 0 }
+				Tray { theme: barTheme }
+				BarSeparator { theme: barTheme; visible: SystemTray.items.values.length > 0 }
 
 				RowLayout {
 					spacing: rightSide.spacing
 
 					Stat {
-						theme: root
+						theme: barTheme
 						icon: "󰻠"
 						percent: systemStats.cpuPercent
 						warnPercent: 70
 						criticalPercent: 90
-						details: CpuDetails { theme: root; stats: systemStats }
+						details: CpuDetails { theme: barTheme; stats: systemStats }
 						onHoveredChanged: systemStats.watchProcesses = hovered
 					}
 					Stat {
-						theme: root
+						theme: barTheme
 						icon: "󰍛"
 						percent: systemStats.memoryPercent
 						warnPercent: 75
 						criticalPercent: 90
-						details: MemoryDetails { theme: root; stats: systemStats }
+						details: MemoryDetails { theme: barTheme; stats: systemStats }
 						onHoveredChanged: systemStats.watchProcesses = hovered
 					}
 					// Swap only takes space once it is really used
 					Stat {
 						visible: percent >= warnPercent
-						theme: root
+						theme: barTheme
 						icon: "󰓡"
 						percent: systemStats.swapPercent
 						warnPercent: 25
 						criticalPercent: 60
-						details: MemoryDetails { theme: root; stats: systemStats }
+						details: MemoryDetails { theme: barTheme; stats: systemStats }
 						onHoveredChanged: systemStats.watchProcesses = hovered
 					}
 					Stat {
-						theme: root
+						theme: barTheme
 						icon: "󰋊"
 						percent: systemStats.diskPercent
 						warnPercent: 80
 						criticalPercent: 90
-						details: DiskDetails { theme: root; stats: systemStats }
+						details: DiskDetails { theme: barTheme; stats: systemStats }
 					}
-					Volume { theme: root }
+					Volume { theme: barTheme }
 
-					Battery {
-						colFg: root.colFg
-						colMuted: root.colMuted
-						colBg: root.colBg
-						colNormal: root.colFg
-						colCharging: root.colAccent
-						colLow: root.colCritical
-						fontFamily: root.fontFamily
-						fontSize: root.fontSize
-					}
+					Battery { theme: barTheme }
 
-					DockerContext { theme: root }
-					RecordButton { theme: root; recorder: meetingRecorder }
-					NotificationBell { theme: root; notifications: notificationService }
+					DockerContext { theme: barTheme }
+					RecordButton { theme: barTheme; recorder: meetingRecorder }
+					NotificationBell { theme: barTheme; notifications: notificationService }
 
-					BarSeparator { theme: root }
+					BarSeparator { theme: barTheme }
 					BarLabel {
 						id: clockLabel
-						theme: root
+						theme: barTheme
 						text: clock.date.toLocaleString(Qt.locale("en_US"), "ddd, MMM d  HH:mm")
-						color: clockArea.containsMouse || calendar.visible ? root.colAccent : root.colFg
+						color: clockArea.containsMouse || calendar.visible ? barTheme.colAccent : barTheme.colFg
 						bottomPadding: 2 // on the same baseline as the numbers
 
 						MouseArea {
@@ -230,7 +191,7 @@ ShellRoot {
 						}
 						Calendar {
 							id: calendar
-							theme: root
+							theme: barTheme
 							target: clockLabel
 							now: clock.date
 						}

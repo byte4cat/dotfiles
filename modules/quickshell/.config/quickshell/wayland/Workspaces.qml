@@ -32,7 +32,7 @@ Row {
 				visible: cell.focused
 				width: 18
 				height: 3
-				radius: 1
+				radius: root.theme.radiusSmall / 4
 				color: root.theme.colAccent
 				anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
 			}

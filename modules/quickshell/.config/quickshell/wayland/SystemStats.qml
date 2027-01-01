@@ -34,6 +34,10 @@ Scope {
 	// Firefox names its content processes, cut to 15 characters by the kernel
 	readonly property var firefoxProcesses: ["Isolated Web Co", "Isolated Servic", "Web Content", "WebExtensions", "Privileged Cont", "RDD Process", "Socket Process", "Utility Process"]
 
+	function gib(kib: real): string {
+		return (kib / 1048576).toFixed(1) + " GiB"
+	}
+
 	function percent(part: real, whole: real): int {
 		return whole > 0 ? Math.round(100 * part / whole) : 0
 	}

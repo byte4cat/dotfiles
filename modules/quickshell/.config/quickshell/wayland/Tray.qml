@@ -38,7 +38,7 @@ Row {
 		// A program behind it may want to be noticed
 		color: arrowArea.containsMouse || others.visible || root.hiddenItems.some(item => item.status === Status.NeedsAttention)
 			? root.theme.colAccent : root.theme.colMuted
-		font { family: root.theme.fontFamily; pixelSize: root.theme.fontSize + 4 }
+		font { family: root.theme.fontFamily; pixelSize: root.theme.arrowSize }
 
 		MouseArea {
 			id: arrowArea

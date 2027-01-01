@@ -54,7 +54,7 @@ Column {
 		theme: root.theme
 		text: "Call ended, saving soon"
 		color: root.theme.colMuted
-		font { bold: false; pixelSize: 12 }
+		font { bold: false; pixelSize: root.theme.captionSize }
 	}
 	Row {
 		visible: root.recording
@@ -106,7 +106,7 @@ Column {
 		theme: root.theme
 		text: "No recordings yet"
 		color: root.theme.colMuted
-		font { bold: false; pixelSize: 13 }
+		font { bold: false; pixelSize: root.theme.smallSize }
 	}
 	Column {
 		visible: root.list.meetings.length > 0
@@ -127,7 +127,7 @@ Column {
 						textFormat: Text.PlainText
 						text: root.list.name(entry.modelData)
 						color: folderArea.containsMouse ? root.theme.colAccent : root.theme.colFg
-						font.pixelSize: 13
+						font.pixelSize: root.theme.smallSize
 						width: parent.width
 						elide: Text.ElideRight
 					}
@@ -135,7 +135,7 @@ Column {
 						theme: root.theme
 						text: root.list.when(entry.modelData, new Date())
 						color: root.theme.colMuted
-						font { bold: false; pixelSize: 12 }
+						font { bold: false; pixelSize: root.theme.captionSize }
 					}
 				}
 				MouseArea {
@@ -172,7 +172,7 @@ Column {
 						theme: root.theme
 						text: "Summarizing…"
 						color: root.theme.colMuted
-						font { bold: false; pixelSize: 13 }
+						font { bold: false; pixelSize: root.theme.smallSize }
 						anchors.centerIn: parent
 					}
 				}
@@ -184,7 +184,7 @@ Column {
 		theme: root.theme
 		text: "Open recordings folder"
 		color: allArea.containsMouse ? root.theme.colAccent : root.theme.colMuted
-		font { bold: false; pixelSize: 12 }
+		font { bold: false; pixelSize: root.theme.captionSize }
 		MouseArea {
 			id: allArea
 			anchors { fill: parent; margins: -4 }

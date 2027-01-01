@@ -9,14 +9,7 @@ import QtQuick.Layouts
 RowLayout {
 	id: root
 
-	required property color colFg
-	required property color colMuted
-	required property color colBg
-	required property color colNormal
-	required property color colCharging
-	required property color colLow
-	required property string fontFamily
-	required property int fontSize
+	required property var theme
 
 	readonly property int lowPercent: 20
 
@@ -102,9 +95,9 @@ RowLayout {
 
 	Text {
 		text: root.profileIcon()
-		color: root.colFg
-		font.pixelSize: root.fontSize + 2
-		font.family: root.fontFamily
+		color: root.theme.colFg
+		font.pixelSize: root.theme.iconSize
+		font.family: root.theme.fontFamily
 
 		MouseArea {
 			anchors.fill: parent
@@ -115,10 +108,10 @@ RowLayout {
 
 	Text {
 		text: root.batteryIcon() + " " + root.percent + "%"
-		color: root.percent <= root.lowPercent && root.discharging ? root.colLow
-			: (root.charging ? root.colCharging : root.colNormal)
-		font.pixelSize: root.fontSize
-		font.family: root.fontFamily
+		color: root.percent <= root.lowPercent && root.discharging ? root.theme.colCritical
+			: (root.charging ? root.theme.colAccent : root.theme.colFg)
+		font.pixelSize: root.theme.fontSize
+		font.family: root.theme.fontFamily
 		font.bold: true
 	}
 
@@ -138,18 +131,18 @@ RowLayout {
 
 		Rectangle {
 			anchors.fill: parent
-			color: root.colBg
-			border.color: root.colMuted
+			color: root.theme.colBg
+			border.color: root.theme.colMuted
 			border.width: 1
-			radius: 8
+			radius: root.theme.radiusPopup
 
 			Text {
 				id: details
 				anchors.centerIn: parent
 				text: root.detailLines()
-				color: root.colFg
-				font.pixelSize: root.fontSize - 1
-				font.family: root.fontFamily
+				color: root.theme.colFg
+				font.pixelSize: root.theme.smallSize
+				font.family: root.theme.fontFamily
 				lineHeight: 1.25
 			}
 		}

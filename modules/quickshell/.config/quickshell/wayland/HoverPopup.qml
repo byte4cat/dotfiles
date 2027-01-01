@@ -21,7 +21,7 @@ PopupWindow {
 		anchors.fill: parent
 		color: root.theme.colBg
 		border { width: 1; color: root.theme.colDim }
-		radius: 10
+		radius: root.theme.radiusPopup
 
 		Loader {
 			id: loader
