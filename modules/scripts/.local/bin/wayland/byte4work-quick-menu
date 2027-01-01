@@ -51,63 +51,20 @@ require() {
 
 # ---------- Audio ----------
 
-# microphone_of_sink <sink id>: print "<source id><TAB><name>" of the microphone
-# on the same device as the output, nothing when it has none. Jacks with
-# nothing plugged in do not count. Ids are the ones wpctl uses.
-microphone_of_sink() {
-	local device
-	# LC_ALL=C: pactl translates the availability text compared below
-	device=$(LC_ALL=C pactl -f json list sinks | jq -r --arg id "$1" '
-		.[] | select(.properties["object.id"] == $id) | .properties["device.id"] // empty')
-	[[ -n "$device" ]] || return 0
-	LC_ALL=C pactl -f json list sources | jq -r --arg device "$device" '
-		[.[]
-			| select(.properties["device.id"] == $device)
-			| select(.properties["media.class"] == "Audio/Source")
-			| select((.ports | length) == 0 or any(.ports[]; .availability != "not available"))]
-		| first // empty
-		| "\(.properties["object.id"])\t\(.description)"'
-}
-
-# use_source <source id>: make it the default input and move the running
-# recordings to it, which do not follow the default by themselves
-use_source() {
-	local id
-	wpctl set-default "$1" || return 1
-	for id in $(pactl list short source-outputs | awk '{print $1}'); do
-		pactl move-source-output "$id" @DEFAULT_SOURCE@ 2>/dev/null || true
-	done
-}
-
-# follow_sink_microphone <sink id>: switch the input to the microphone of the
-# output device and print what happened; without one the input stays as it is
-follow_sink_microphone() {
-	local microphone
-	microphone=$(microphone_of_sink "$1")
-	if [[ -z "$microphone" ]]; then
-		log_info "output $1 has no microphone, input unchanged"
-		echo "No microphone on this device, input unchanged"
-	elif use_source "${microphone%%$'\t'*}"; then
-		log_info "input follows output $1: $microphone"
-		echo "Audio Input set to: ${microphone#*$'\t'}"
-	else
-		log_error "failed to switch the input to $microphone"
-		echo "Failed to switch the input to: ${microphone#*$'\t'}"
-	fi
-}
-
 select_audio_device() {
 	log_info "Selected mode: $1"
-	local section prompt devices selected_line selected icon message id
+	local section prompt direction devices selected_line selected
 
 	case "$1" in
 	"Audio Output")
 		section="Sinks"
 		prompt="Select Audio Output Device"
+		direction=output
 		;;
 	"Audio Input")
 		section="Sources"
 		prompt="Select Audio Input Device"
+		direction=input
 		;;
 	*)
 		notify "Unknown audio type: $1"
@@ -137,30 +94,7 @@ select_audio_device() {
 	selected=$(echo "$selected_line" | sed 's/^[★ ]*//' | cut -d'|' -f1 | awk '{print $1}')
 	log_info "User selected device ID: $selected"
 
-	if [[ "$section" == "Sinks" ]]; then
-		icon="$ASSETS_DIR/speaker.png"
-		[[ "${selected_line,,}" == *"headset"* ]] && icon="$ASSETS_DIR/headsets.png"
-	else
-		icon="$ASSETS_DIR/mic.png"
-	fi
-
-	message="$1 set to: $(echo "$selected_line" | cut -d'|' -f2- | xargs)"
-	if [[ "$section" == "Sinks" ]]; then
-		if ! wpctl set-default "$selected"; then
-			notify -u critical "Audio" "Failed to switch to device $selected"
-			return 1
-		fi
-		# 已經在播放的串流不會自動跟著預設裝置走，要手動搬過去
-		for id in $(pactl list short sink-inputs | awk '{print $1}'); do
-			pactl move-sink-input "$id" @DEFAULT_SINK@ 2>/dev/null || true
-		done
-		message+=$'\n'"$(follow_sink_microphone "$selected")"
-	elif ! use_source "$selected"; then
-		notify -u critical "Audio" "Failed to switch to device $selected"
-		return 1
-	fi
-
-	notify -i "$icon" "Audio device switched" "$message"
+	"$SCRIPTS_COMMON_DIR/byte4work-audio-device" "$direction" "$selected"
 }
 
 action_audio_output() { select_audio_device "Audio Output"; }
