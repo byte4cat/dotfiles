@@ -2,25 +2,26 @@ import Quickshell
 import Quickshell.Services.SystemTray
 import QtQuick
 
-// Icons of programs. Those that do not fit are in a window below the arrow.
+// The input method stays in sight, as its icon tells the language being typed.
+// The icons of other programs are in a window below the arrow.
 Row {
 	id: root
 
 	required property var theme
-	required property real room // width it may take
 	readonly property int iconSize: 20
 	readonly property int columns: 6
 
+	readonly property string inputMethodId: "Fcitx"
+
 	readonly property var items: [...SystemTray.items.values]
-	readonly property int slots: Math.max(1, Math.floor((room + spacing) / (iconSize + spacing)))
-	readonly property int shown: items.length <= slots ? items.length : slots - 1 // one is for the arrow
-	readonly property var hiddenItems: items.slice(shown)
+	readonly property var shownItems: items.filter(item => item.id === inputMethodId)
+	readonly property var hiddenItems: items.filter(item => item.id !== inputMethodId)
 
 	visible: items.length > 0
 	spacing: 6
 
 	Repeater {
-		model: ScriptModel { values: root.items.slice(0, root.shown) }
+		model: ScriptModel { values: root.shownItems }
 		TrayIcon {
 			required property SystemTrayItem modelData
 			item: modelData

@@ -76,7 +76,6 @@ ShellRoot {
 			id: panel
 
 			readonly property int barHeight: 30
-			readonly property int songRoom: 150 // kept free right of the middle for the song
 
 			// The window has room for the open notch; the space beside it is not
 			// drawn and lets clicks through
@@ -155,14 +154,10 @@ ShellRoot {
 				anchors { right: parent.right; rightMargin: 14 }
 				spacing: 14
 
-				Tray {
-					theme: root
-					room: panel.width / 2 - panel.songRoom - stateSide.width - separator.width - 2 * rightSide.spacing - rightSide.anchors.rightMargin
-				}
-				BarSeparator { id: separator; theme: root; visible: SystemTray.items.values.length > 0 }
+				Tray { theme: root }
+				BarSeparator { theme: root; visible: SystemTray.items.values.length > 0 }
 
 				RowLayout {
-					id: stateSide
 					spacing: rightSide.spacing
 
 					Stat {
