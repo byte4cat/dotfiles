@@ -19,7 +19,9 @@ Item {
 	required property var screen
 	required property var desktop
 	required property int barHeight
-	required property real room // to the nearest item of the bar, from the middle
+	// From the middle to the nearest item of the bar
+	required property real leftRoom
+	required property real rightRoom
 
 	readonly property int rowHeight: 23
 	readonly property int linesDrop: 2 * rowHeight + 5
@@ -32,14 +34,16 @@ Item {
 	// Cover and song are centred together
 	readonly property real songOffset: hasCover ? (coverSize + coverGap) / 2 : 0
 	readonly property real lineWidth: width - 2 * 56
+	readonly property int barMargin: 12 // between text in the bar and the items beside it
 	// Only text in the bar itself has to make way for a full tray
-	readonly property real barLineWidth: Math.max(0, 2 * room - 24 - 2 * songOffset)
+	readonly property real barWidth: Math.max(0, leftRoom + rightRoom - 2 * barMargin)
 
 	readonly property bool off: settings.mode === "off"
 	readonly property bool synced: lyrics.lines.length > 0
 	property bool hovered: false
 	// The pointer is where the lines were, on its way to the window behind them
 	property bool steppedAside: false
+	property real openedFrom: 0 // where the text began that opened the player
 	readonly property bool showPlayer: !off && (hovered || menu.visible)
 	readonly property bool showLines: synced && (showPlayer || (settings.mode === "two" && lyrics.playing && !steppedAside))
 	property real linesOpened: showLines ? 1 : 0
@@ -51,7 +55,18 @@ Item {
 	Behavior on linesOpened { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
 	Behavior on playerOpened { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
 
-	onShowPlayerChanged: lyrics.followPosition = showPlayer
+	onShowPlayerChanged: {
+		lyrics.followPosition = showPlayer
+		if (showPlayer) openedFrom = target.x
+	}
+
+	// barShift <width>: how far something in the bar has to leave the middle to
+	// fit between the items on both sides, 0 while it fits there
+	function barShift(contentWidth: real): real {
+		const right = Math.min(0, rightRoom - barMargin - contentWidth / 2)
+		const left = Math.max(0, contentWidth / 2 - leftRoom + barMargin)
+		return right + left
+	}
 
 	visible: lyrics.available
 	width: 560
@@ -100,7 +115,7 @@ Item {
 		readonly property Item label: root.showLines ? song : now
 		visible: root.hasCover && opacity > 0
 		opacity: now.showsSong ? 1 : root.linesOpened
-		x: root.width / 2 + root.songOffset - Math.min(label.width, label.implicitWidth) / 2 - width - root.coverGap
+		x: root.width / 2 + label.anchors.horizontalCenterOffset - Math.min(label.width, label.implicitWidth) / 2 - width - root.coverGap
 		y: (root.barHeight - height) / 2
 		width: root.coverSize
 		height: root.coverSize
@@ -119,8 +134,9 @@ Item {
 	Line {
 		id: song
 		y: now.closedY
-		anchors.horizontalCenterOffset: root.songOffset
-		width: Math.min(root.lineWidth, root.barLineWidth)
+		readonly property real barTextWidth: Math.min(width, implicitWidth) + 2 * root.songOffset
+		anchors.horizontalCenterOffset: root.songOffset + root.barShift(barTextWidth)
+		width: Math.min(root.lineWidth, root.barWidth - 2 * root.songOffset)
 		text: root.lyrics.title + " · " + root.lyrics.artist
 		color: root.theme.colFg
 		font.pixelSize: 13
@@ -134,9 +150,13 @@ Item {
 	}
 	Line {
 		id: now
-		anchors.horizontalCenterOffset: showsSong ? root.songOffset : 0
+		readonly property real coverOffset: showsSong ? root.songOffset : 0
+		readonly property real barTextWidth: Math.min(width, implicitWidth) + 2 * coverOffset
+		// Below the bar there is nothing beside it
+		anchors.horizontalCenterOffset: coverOffset + root.barShift(barTextWidth) * (1 - root.linesOpened)
 		width: {
-			const inBar = root.barLineWidth + (Math.min(root.lineWidth, root.barLineWidth) - root.barLineWidth) * root.playerOpened
+			const closed = root.barWidth - 2 * coverOffset
+			const inBar = closed + (Math.min(root.lineWidth, closed) - closed) * root.playerOpened
 			return inBar + (root.lineWidth - inBar) * root.linesOpened
 		}
 		readonly property real closedY: (root.barHeight - height) / 2 - 1 // on the baseline of the bar
@@ -198,17 +218,20 @@ Item {
 	// Only the text of a closed notch reacts, not the empty bar around it
 	Item {
 		id: target
+		readonly property real barTextWidth: (root.showLines ? song : now).barTextWidth
 		anchors.horizontalCenter: parent.horizontalCenter
-		width: root.showPlayer ? root.width - 2 * root.corner : Math.min(root.barLineWidth, (root.showLines ? song : now).implicitWidth) + 24
+		anchors.horizontalCenterOffset: root.showPlayer ? 0 : root.barShift(barTextWidth)
+		width: root.showPlayer ? root.width - 2 * root.corner : barTextWidth + 2 * root.barMargin
 		height: root.showPlayer ? root.height : root.barHeight
 
 		// On the parent of the buttons: they take the hover from anything beside them
 		HoverHandler { id: hover }
 		// Passing by on the way to a window must not open it, nor a slip close it
 		Timer {
-			interval: hover.hovered ? 150 : 400
-			running: hover.hovered !== root.hovered
-			onTriggered: root.hovered = hover.hovered
+			readonly property bool over: hover.hovered || besideHover.hovered
+			interval: over ? 150 : 400
+			running: over !== root.hovered
+			onTriggered: root.hovered = over
 		}
 
 		MouseArea {
@@ -234,6 +257,16 @@ Item {
 			anchors.horizontalCenter: parent.horizontalCenter
 			y: root.height - height
 		}
+	}
+
+	// A long line can begin left of the open notch; the pointer that opened the
+	// notch there must not count as gone
+	Item {
+		visible: root.showPlayer && width > 0
+		x: root.openedFrom
+		width: target.x - x
+		height: root.barHeight
+		HoverHandler { id: besideHover }
 	}
 
 	LyricsMenu {

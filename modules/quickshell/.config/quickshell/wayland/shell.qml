@@ -97,7 +97,8 @@ ShellRoot {
 			}
 			LyricsNotch {
 				id: notch
-				room: Math.min(parent.width / 2 - leftSide.x - leftSide.width, rightSide.x - parent.width / 2)
+				leftRoom: parent.width / 2 - leftSide.x - leftSide.width
+				rightRoom: rightSide.x - parent.width / 2
 				theme: root
 				desktop: root.desktop
 				lyrics: songLyrics
