@@ -56,6 +56,9 @@ ruff
 uv
 opencode
 
+# Language servers for Claude Code plugins (Mason's copies are not on PATH)
+typescript-language-server # typescript-lsp
+
 # Markdown and document conversion
 typst
 python-markdown
