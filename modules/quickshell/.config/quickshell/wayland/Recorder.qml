@@ -8,6 +8,8 @@ import QtQuick
 Scope {
 	id: root
 
+	required property AudioNodes audio
+
 	readonly property int endedSeconds: 5 // without the call: pauses, what follows is not the meeting
 	readonly property int graceSeconds: 120 // a dropped call that comes back stays one recording
 	readonly property int offerSeconds: 5 // a short use of the microphone is no call
@@ -28,23 +30,17 @@ Scope {
 
 	// A program that takes the microphone and plays sound is in a call. Dictation
 	// only listens, music only plays.
-	readonly property var streams: Pipewire.nodes.values.filter(node => node.isStream && node.audio)
 	readonly property var call: {
-		const playing = streams.filter(node => node.type === PwNodeType.AudioOutStream).map(appOf)
-		return streams.find(node => node.type === PwNodeType.AudioInStream && appOf(node) !== "" && playing.includes(appOf(node))) ?? null
+		const playing = audio.streams.filter(node => node.type === PwNodeType.AudioOutStream).map(audio.appOf)
+		return audio.streams.find(node => node.type === PwNodeType.AudioInStream && audio.appOf(node) !== "" && playing.includes(audio.appOf(node))) ?? null
 	}
 	// Firefox names the Meet tab on what it plays, not on the microphone
 	readonly property string callTitle: {
 		if (call === null) return ""
-		const names = streams.filter(node => appOf(node) === appOf(call)).map(node => node.properties["media.name"] ?? "")
-		return names.find(name => name.startsWith("Meet - "))?.slice(7) ?? displayName(appOf(call))
+		const names = audio.streams.filter(node => audio.appOf(node) === audio.appOf(call)).map(node => node.properties["media.name"] ?? "")
+		return names.find(name => name.startsWith("Meet - "))?.slice(7) ?? audio.nameOf(call)
 	}
 
-	PwObjectTracker { objects: root.streams }
-
-	function appOf(node: PwNode): string { return node.properties["application.name"] ?? "" }
-	// Zoom calls itself "ZOOM VoiceEngine"
-	function displayName(app: string): string { return app.startsWith("ZOOM") ? "Zoom" : app }
 	// The call of now, or people in the room when there is none
 	function start(): void {
 		if (recording) return

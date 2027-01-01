@@ -25,7 +25,8 @@ ShellRoot {
 	LyricsSettings { id: lyricsSettings }
 	Lyrics { id: songLyrics; enabled: lyricsSettings.mode !== "off" }
 	Notifications { id: notificationService }
-	Recorder { id: meetingRecorder }
+	AudioNodes { id: audioNodes }
+	Recorder { id: meetingRecorder; audio: audioNodes }
 	SystemClock { id: clock; precision: SystemClock.Minutes }
 
 	Variants {
@@ -167,7 +168,9 @@ ShellRoot {
 						criticalPercent: 90
 						details: DiskDetails { theme: barTheme; stats: systemStats }
 					}
-					Volume { theme: barTheme }
+					Volume { theme: barTheme; nodes: audioNodes }
+					// A recording shows by itself that it listens
+					MicrophoneInUse { theme: barTheme; programs: meetingRecorder.recording ? [] : audioNodes.listeners }
 
 					Battery { theme: barTheme }
 
